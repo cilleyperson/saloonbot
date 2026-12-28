@@ -69,8 +69,8 @@ Node 24 is pinned in three places that must agree: `.nvmrc` (`24`),
 
 ## Known tolerated findings
 
-`npm audit` reports ~17 moderate vulnerabilities in the dev-only `js-yaml` leaf
-pulled by Jest's coverage tooling (`@istanbuljs/load-nyc-config`). These do not
+`npm audit` reports ~17 moderate vulnerabilities in the dev-only `glob` package
+pulled by Jest and its coverage tooling (`test-exclude`). These do not
 ship to production and the only fix breaks `jest --coverage`, so they are
 tolerated. GATE A (`--omit=dev`) and GATE B (`high+`) both ignore them.
 

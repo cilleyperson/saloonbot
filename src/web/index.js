@@ -1,8 +1,8 @@
 const express = require('express');
 const session = require('express-session');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
-const csrf = require('@dr.pogodin/csurf');
+const { rateLimit } = require('express-rate-limit');
+const { default: csrf } = require('@dr.pogodin/csurf'); // ESM-only since 1.18
 const helmet = require('helmet');
 const path = require('path');
 const fs = require('fs');
@@ -52,11 +52,25 @@ const authLimiter = rateLimit({
 });
 
 /**
+ * Credential rate limiter - 10 login/2FA submissions per 15 minutes.
+ * Separate from authLimiter so OAuth traffic cannot use up login attempts.
+ */
+const credentialLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many authentication attempts, please try again later'
+});
+
+/**
  * CSRF protection configuration
  * Using @dr.pogodin/csurf - a maintained fork of the original csurf package
  */
 const isSecure = config.isProduction || config.server.https.enabled;
-const csrfProtection = csrf({ cookie: true });
+const csrfProtection = csrf({
+  cookie: { httpOnly: true, sameSite: 'lax', secure: isSecure }
+});
 
 /**
  * Create and configure the Express application
@@ -164,10 +178,14 @@ function createApp() {
   });
 
   // Routes - Public (no authentication required)
+  app.post(['/auth/login', '/auth/2fa'], credentialLimiter);
   app.use('/auth', loginRoutes); // Login/logout routes
-  app.use('/auth', authLimiter, authRoutes); // OAuth callbacks for Twitch
 
   // Routes - Protected (authentication required)
+  // Twitch OAuth replaces the bot account and adds/revokes channels, so it must
+  // be admin-only. The session cookie is sameSite=lax, so it survives the
+  // redirect back from Twitch to /auth/callback.
+  app.use('/auth', authLimiter, requireAuth, authRoutes);
   app.use('/', requireAuth, dashboardRoutes);
   app.use('/channels', requireAuth, channelRoutes);
   app.use('/channels', requireAuth, commandRoutes);

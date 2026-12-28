@@ -130,9 +130,6 @@ router.post('/login', async (req, res) => {
       username: user.username
     });
 
-    // Reset failed attempts on successful password verification
-    adminUserRepo.resetFailedAttempts(user.id);
-
     // Check if user has 2FA enabled
     if (adminUserRepo.hasTotpEnabled(user)) {
       logger.info('2FA required for login', {
@@ -176,6 +173,10 @@ function completeLogin(req, res, user) {
     userId: user.id,
     username: user.username
   });
+
+  // Reset only once every factor has passed. Resetting after the password alone
+  // would let someone who knows it clear the counter between 2FA guesses.
+  adminUserRepo.resetFailedAttempts(user.id);
 
   // Update last login timestamp
   adminUserRepo.updateLastLogin(user.id);
@@ -273,6 +274,16 @@ router.post('/2fa', async (req, res) => {
     return res.redirect('/auth/login');
   }
 
+  // A lockout also ends any 2FA challenge already in progress
+  if (adminUserRepo.isLocked(user)) {
+    logger.warn('2FA attempt for locked account', { userId: user.id, username: user.username });
+    delete req.session.pendingTwoFactor;
+    req.session.flash = {
+      error: 'Account is locked due to too many failed login attempts. Try again later.'
+    };
+    return res.redirect('/auth/login');
+  }
+
   // Validate code input
   if (!code) {
     req.session.flash = { error: 'Please enter an authentication code' };
@@ -310,6 +321,18 @@ router.post('/2fa', async (req, res) => {
       username: user.username,
       useBackupCode: !!useBackupCode
     });
+
+    // Failed codes count toward the same lockout as failed passwords
+    adminUserRepo.incrementFailedAttempts(user.id);
+    if (adminUserRepo.findById(user.id).failed_attempts >= MAX_FAILED_ATTEMPTS) {
+      adminUserRepo.lockUser(user.id, new Date(Date.now() + LOCKOUT_DURATION_MS));
+      delete req.session.pendingTwoFactor;
+      req.session.flash = {
+        error: 'Account locked due to too many failed login attempts. Try again in 15 minutes.'
+      };
+      return res.redirect('/auth/login');
+    }
+
     req.session.flash = { error: 'Invalid authentication code. Please try again.' };
     return res.redirect('/auth/2fa');
   }

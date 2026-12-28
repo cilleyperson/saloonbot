@@ -52,7 +52,7 @@ router.get('/callback', async (req, res) => {
   }
 
   // Validate state
-  if (state !== req.session.oauthState) {
+  if (!state || state !== req.session.oauthState) {
     logger.error('OAuth state mismatch', { type: oauthType });
     req.flash('error', 'Authentication failed: Invalid state');
     return res.redirect(errorRedirect);

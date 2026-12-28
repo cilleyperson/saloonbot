@@ -31,7 +31,7 @@ safe" a precondition of merge instead of a thing someone might check later.
 
 This split is deliberate: it's strict where exposure is real and lenient where it
 isn't, so the gate stays green-able without lying about what's actually at risk.
-The ~17 tolerated `js-yaml` moderates (Jest coverage tooling) are exactly the
+The ~17 tolerated `glob` moderates (Jest and its coverage tooling) are exactly the
 "dev-only, don't ship, no clean fix" case the split is designed to pass.
 
 ### Build AND boot the real image in CI
