@@ -2,6 +2,7 @@
  * Regression tests for the security review fixes: OAuth routes are admin-only,
  * 2FA guesses trigger lockout, credential posts are rate limited.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -23,7 +24,7 @@ const totp = require('../../src/utils/totp');
 const { createApp } = require('../../src/web/index');
 const { isValidTwitchUrl } = require('../../src/services/stream-capture');
 
-const PASSWORD = 'CorrectHorse1234';
+const PASSWORD = crypto.randomUUID();
 let user;
 let secret;
 let channel;
