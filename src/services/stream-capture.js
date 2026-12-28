@@ -43,6 +43,10 @@ function isValidTwitchUrl(url) {
   try {
     const parsed = new URL(url);
 
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+
     // Allow Twitch channel URLs
     if (parsed.hostname === 'twitch.tv' || parsed.hostname === 'www.twitch.tv') {
       return true;
@@ -50,9 +54,7 @@ function isValidTwitchUrl(url) {
 
     // Allow Twitch HLS/usher URLs (where actual streams come from)
     if (parsed.hostname.endsWith('.twitch.tv') ||
-        parsed.hostname.endsWith('.ttvnw.net') ||
-        parsed.hostname.includes('usher.ttvnw.net') ||
-        parsed.hostname.includes('video-weaver')) {
+        parsed.hostname.endsWith('.ttvnw.net')) {
       return true;
     }
 

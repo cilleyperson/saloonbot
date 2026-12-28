@@ -433,28 +433,28 @@ The only exception is `login.ejs` which uses traditional EJS syntax.
 
 ```json
 {
-  "@dr.pogodin/csurf": "^1.17.1",
-  "@twurple/api": "^8.1.4",
-  "@twurple/auth": "^8.1.4",
-  "@twurple/chat": "^8.1.4",
-  "@twurple/eventsub-ws": "^8.1.4",
+  "@dr.pogodin/csurf": "^1.18.2",
+  "@twurple/api": "^8.2.0",
+  "@twurple/auth": "^8.2.0",
+  "@twurple/chat": "^8.2.0",
+  "@twurple/eventsub-ws": "^8.2.0",
   "bcrypt": "^6.0.0",
-  "better-sqlite3": "^12.11.1",
+  "better-sqlite3": "^13.2.0",
   "cookie-parser": "^1.4.7",
-  "dotenv": "^17.4.2",
-  "ejs": "^6.0.1",
-  "express": "^5.2.1",
-  "express-rate-limit": "^8.5.2",
+  "dotenv": "^18.0.10",
+  "ejs": "^7.0.2",
+  "express": "^5.3.0",
+  "express-rate-limit": "^8.7.6",
   "express-session": "^1.19.0",
   "fluent-ffmpeg": "^2.1.3",
-  "he": "^1.2.0",
-  "helmet": "^8.2.0",
-  "multer": "^2.2.0",
-  "onnxruntime-node": "^1.27.0",
-  "otpauth": "^9.5.1",
+  "he": "^2.0.0",
+  "helmet": "^9.0.0",
+  "multer": "^2.5.0",
+  "onnxruntime-node": "^1.31.1",
+  "otpauth": "^9.6.0",
   "qrcode": "^1.5.4",
-  "sanitize-html": "^2.17.5",
-  "sharp": "^0.35.2",
+  "sanitize-html": "^2.19.0",
+  "sharp": "^0.35.6",
   "winston": "^3.19.0"
 }
 ```
@@ -462,8 +462,8 @@ The only exception is `login.ejs` which uses traditional EJS syntax.
 **Dev Dependencies:**
 ```json
 {
-  "jest": "^30.4.2",
-  "supertest": "^7.2.2"
+  "jest": "^30.5.2",
+  "supertest": "^7.3.2"
 }
 ```
 
@@ -484,7 +484,7 @@ auto-merge after CI passes (`.github/workflows/dependabot-automerge.yml`); major
 stay individual for human review.
 
 Note: the ~17 remaining moderate `npm audit` findings are all the dev-only
-`js-yaml` leaf under jest's coverage tooling (not cleanly fixable without breaking
+`glob` package under jest and its coverage tooling (not cleanly fixable without breaking
 `jest --coverage`); they do not ship and are tolerated.
 
 ## Object Detection in Docker

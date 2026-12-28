@@ -327,7 +327,7 @@
 
   <script>
     // Store rules data for editing
-    var rulesData = ${JSON.stringify(rules || [])};
+    var rulesData = ${JSON.stringify(rules || []).replace(/</g, '\\u003c')};
 
     function toggleAddRuleForm() {
       var form = document.getElementById('add-rule-form');
