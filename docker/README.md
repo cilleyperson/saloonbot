@@ -42,16 +42,30 @@ Before starting the bot, ensure you have a `.env` file in the project root with 
 |----------|-------------|
 | `TWITCH_CLIENT_ID` | Your Twitch application client ID |
 | `TWITCH_CLIENT_SECRET` | Your Twitch application client secret |
-| `BOT_USERNAME` | The Twitch username for the bot account |
+| `CALLBACK_URL` | OAuth callback URL, matching your Twitch application |
 | `SESSION_SECRET` | Secret for web session encryption |
+| `TOKEN_ENCRYPTION_KEY` | 64-character hex key for encrypting OAuth tokens |
 
 ### Optional Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PORT` | 3000 | Web interface port |
-| `NODE_ENV` | production | Environment mode |
-| `LOG_LEVEL` | info | Logging level |
+| `TWITCH_BOT_USERNAME` | - | The Twitch username for the bot account |
+| `LOG_LEVEL` | info | Logging level (always `debug` in development) |
+| `DISCORD_ALERT_WEBHOOK` | - | Discord webhook for operator alerts |
+
+The Compose files set `NODE_ENV` and `DATABASE_PATH`. Leave `PORT` at 3000: they always map to
+container port 3000, so another value makes the web interface unreachable. To use a different
+host port, change `ports` in the Compose file. They do not publish the HTTPS port, so use a
+reverse proxy for HTTPS.
+
+### Create the admin user
+
+The web interface needs an admin user. With the bot running:
+
+```bash
+docker exec -it saloon-bot node scripts/create-admin.js
+```
 
 ## Scripts Reference
 
@@ -117,7 +131,8 @@ Options:
 
 ### `backup.sh`
 
-Backup the database from the Docker volume.
+Backup the database from the Docker volume. Run `./docker/scripts/stop.sh` first: a backup made
+while the bot runs can miss recent changes. Give an absolute path if you name the file.
 
 ```bash
 ./docker/scripts/backup.sh [output-file]
@@ -191,10 +206,17 @@ Development configuration with:
 ## Health Check
 
 The production container includes a health check that verifies:
-- The web interface is responding on port 3000
+- `/healthz` responds. It needs no login
 - Check interval: 30 seconds
 - Timeout: 10 seconds
 - Retries: 3
+
+## Object detection
+
+Object detection does not work in the container as shipped. Stream capture needs FFmpeg and
+Streamlink, and the image includes neither. To use it, add both to `docker/Dockerfile`, then run
+`node scripts/download-yolo-model.js` on the host; the Compose files mount `models/` read-only.
+Everything else works without it.
 
 ## Troubleshooting
 
@@ -206,7 +228,7 @@ The production container includes a health check that verifies:
 
 ### Database issues
 
-1. Backup current database: `./docker/scripts/backup.sh`
+1. Stop the bot and back up the database: `./docker/scripts/stop.sh`, then `./docker/scripts/backup.sh`
 2. Check volume exists: `docker volume ls | grep saloon`
 3. Inspect volume: `docker volume inspect saloon-bot-data`
 

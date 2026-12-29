@@ -17,7 +17,7 @@ Node version comes from `.nvmrc` (Node 24). Uses `actions/checkout@v5` and
 
 ### Job: `Test + audit` (ubuntu-latest)
 1. `npm ci`
-2. `npm test` (Jest)
+2. `npm test` (Jest, run with Node's `--experimental-vm-modules` because some dependencies are ESM-only)
 3. **GATE A** — `npm audit --omit=dev --audit-level=low`: fails on *any* vulnerability in production dependencies.
 4. **GATE B** — `npm audit --audit-level=high`: fails on any high/critical vulnerability anywhere (including dev deps).
 
@@ -50,6 +50,14 @@ Triggers on `pull_request` from `dependabot[bot]`. Permissions: `contents: write
 `gh pr merge --auto --squash`. `--auto` only merges after the required CI checks
 pass — branch protection is the safety net, so the repo setting "Allow auto-merge"
 must be enabled (it is). Major updates are not auto-merged.
+
+## Other checks
+
+CodeQL and Codacy also report on PRs. They are not required to merge. Their known false
+positives include "Missing CSRF middleware" from CodeQL, which does not recognise
+`@dr.pogodin/csurf`; the protection is applied to the whole app in `src/web/index.js`.
+
+`.github/workflows/discord.yml` posts each push to Discord.
 
 ## Production Docker image (`docker/Dockerfile`)
 
