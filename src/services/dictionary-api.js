@@ -3,55 +3,132 @@ const { fetchWithTimeout } = require('../utils/api-client');
 
 const logger = createChildLogger('dictionary-api');
 
-const API_BASE = 'https://api.dictionaryapi.dev/api/v2/entries/en';
+// Primary: https://freedictionaryapi.com (English Wiktionary data, no key, 1000 requests/hour)
+const PRIMARY_BASE = 'https://freedictionaryapi.com/api/v1/entries/en';
+
+// Backup: https://www.datamuse.com/api/
+// Datamuse has announced that an API key will be required from 2027-02-01.
+const BACKUP_BASE = 'https://api.datamuse.com/words';
+
+// Shorter than the default so a hung primary still leaves time for the backup
+const LOOKUP_TIMEOUT_MS = 5000;
+
+const DATAMUSE_PARTS_OF_SPEECH = {
+  n: 'noun',
+  v: 'verb',
+  adj: 'adjective',
+  adv: 'adverb'
+};
 
 /**
- * Fetch definition from Free Dictionary API
+ * Fetch JSON, treating any non-2xx response as an error
+ * @param {string} url - URL to fetch
+ * @returns {Promise<*>} Parsed JSON body
+ */
+async function fetchJson(url) {
+  const response = await fetchWithTimeout(url, {}, LOOKUP_TIMEOUT_MS);
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status}`);
+  }
+  return response.json();
+}
+
+/**
+ * Look up one exact spelling on FreeDictionaryAPI.com
+ * Unknown words come back as 200 with an empty entries array.
+ * @param {string} word - Word to look up (case-sensitive)
+ * @returns {Promise<Object|null>} Definition object or null if not found
+ */
+async function lookupPrimary(word) {
+  const data = await fetchJson(`${PRIMARY_BASE}/${encodeURIComponent(word)}`);
+  if (!Array.isArray(data?.entries)) {
+    throw new Error('Unexpected response format');
+  }
+
+  for (const entry of data.entries) {
+    const sense = entry.senses?.find(s => s.definition?.trim());
+    if (sense) {
+      return {
+        word: data.word || word,
+        phonetic: entry.pronunciations?.find(p => p.type === 'ipa')?.text || null,
+        partOfSpeech: entry.partOfSpeech || null,
+        definition: sense.definition.trim(),
+        example: sense.examples?.[0] || null,
+        synonyms: sense.synonyms?.slice(0, 3) || [],
+        antonyms: sense.antonyms?.slice(0, 3) || []
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Look up a word on FreeDictionaryAPI.com, retrying capitalized because
+ * proper nouns such as "Monday" only exist in that form.
+ * @param {string} word - Lowercase word
+ * @returns {Promise<Object|null>} Definition object or null if not found
+ */
+async function fetchFromPrimary(word) {
+  return await lookupPrimary(word) ||
+    await lookupPrimary(word.charAt(0).toUpperCase() + word.slice(1));
+}
+
+/**
+ * Look up a word on Datamuse
+ * @param {string} word - Lowercase word
+ * @returns {Promise<Object|null>} Definition object or null if not found
+ */
+async function fetchFromBackup(word) {
+  const data = await fetchJson(`${BACKUP_BASE}?sp=${encodeURIComponent(word)}&md=d&max=1`);
+  if (!Array.isArray(data)) {
+    throw new Error('Unexpected response format');
+  }
+
+  // "sp" is a pattern search, so only accept the word that was asked for
+  const match = data.find(item => item.word?.toLowerCase() === word);
+  if (!match?.defs?.length) {
+    return null;
+  }
+
+  // Definitions look like "n\tA tavern, ..."
+  const [tag, ...rest] = match.defs[0].split('\t');
+  const definition = rest.join(' ').trim();
+  if (!definition) {
+    return null;
+  }
+
+  return {
+    word: match.word,
+    phonetic: null,
+    partOfSpeech: DATAMUSE_PARTS_OF_SPEECH[tag.toLowerCase()] || null,
+    definition,
+    example: null,
+    synonyms: [],
+    antonyms: []
+  };
+}
+
+/**
+ * Fetch a definition, using the backup service only if the primary fails.
+ * A word the primary doesn't know is reported as not found.
  * @param {string} word - Word to look up
- * @returns {Object|null} Definition object or null if not found
+ * @returns {Promise<Object|null>} Definition object or null if not found
+ * @throws {Error} If both services fail
  */
 async function fetchDefinition(word) {
-  const url = `${API_BASE}/${encodeURIComponent(word.toLowerCase())}`;
+  const normalized = word.toLowerCase();
 
   try {
-    const response = await fetchWithTimeout(url);
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        logger.debug(`Word not found: ${word}`);
-        return null;
-      }
-      throw new Error(`API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data) || data.length === 0) {
-      return null;
-    }
-
-    const entry = data[0];
-
-    // Get the first meaning with definitions
-    const meaning = entry.meanings?.find(m => m.definitions?.length > 0);
-    if (!meaning) {
-      return null;
-    }
-
-    const definition = meaning.definitions[0];
-
-    return {
-      word: entry.word,
-      phonetic: entry.phonetic || null,
-      partOfSpeech: meaning.partOfSpeech,
-      definition: definition.definition,
-      example: definition.example || null,
-      synonyms: definition.synonyms?.slice(0, 3) || [],
-      antonyms: definition.antonyms?.slice(0, 3) || []
-    };
-
+    return await fetchFromPrimary(normalized);
   } catch (error) {
-    logger.error('Dictionary API error', { word, error: error.message });
+    logger.warn('Primary dictionary API failed, trying backup', { word, error: error.message });
+  }
+
+  try {
+    return await fetchFromBackup(normalized);
+  } catch (error) {
+    logger.error('Backup dictionary API failed', { word, error: error.message });
     throw error;
   }
 }

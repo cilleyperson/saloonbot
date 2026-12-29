@@ -796,7 +796,8 @@ This project is licensed under the GNU General Public License v3.0 (GPL-3.0) - s
 ## Acknowledgments
 
 - [Twurple](https://twurple.js.org/) - Twitch API library
-- [Free Dictionary API](https://dictionaryapi.dev/) - Dictionary definitions
+- [FreeDictionaryAPI.com](https://freedictionaryapi.com/) - Dictionary definitions, sourced from [Wiktionary](https://en.wiktionary.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- [Datamuse API](https://www.datamuse.com/api/) - Backup dictionary definitions
 - [icanhazdadjoke](https://icanhazdadjoke.com/) - Dad jokes API
 - [Advice Slip](https://adviceslip.com/) - Life advice API
 - [Random Useless Facts](https://uselessfacts.jsph.pl/) - Random facts API
