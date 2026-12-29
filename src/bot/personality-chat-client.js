@@ -58,7 +58,7 @@ class PersonalityChatClient {
    */
   applyPersonality(channelName, originalMessage, eventType, vars) {
     try {
-      const packId = personalityRepo.getActivePackForChannel(channelName);
+      const packId = personalityRepo.getActivePackForChat(channelName);
       if (!packId) return originalMessage;
 
       const template = personalityRepo.getRandomTemplate(packId, eventType);
@@ -104,6 +104,34 @@ class PersonalityChatClient {
 
   onPart(...args) {
     return this.chatClient.onPart(...args);
+  }
+
+  onRaid(...args) {
+    return this.chatClient.onRaid(...args);
+  }
+
+  onSub(...args) {
+    return this.chatClient.onSub(...args);
+  }
+
+  onResub(...args) {
+    return this.chatClient.onResub(...args);
+  }
+
+  onSubGift(...args) {
+    return this.chatClient.onSubGift(...args);
+  }
+
+  onCommunitySub(...args) {
+    return this.chatClient.onCommunitySub(...args);
+  }
+
+  onMessageFailed(...args) {
+    return this.chatClient.onMessageFailed(...args);
+  }
+
+  onMessageRatelimit(...args) {
+    return this.chatClient.onMessageRatelimit(...args);
   }
 
   onAuthenticationFailure(...args) {

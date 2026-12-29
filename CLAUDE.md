@@ -74,6 +74,11 @@ twitch-saloonbot/
 │   │       ├── raid-handler.js              # Raid shoutout logic
 │   │       └── sub-handler.js               # Subscription notifications
 │   │
+│   ├── game/                   # Saloon RPG (!saloon), driven by chat only
+│   │   ├── index.js           # Game class: XP, commands, duels, heists
+│   │   ├── rules.js           # Pure rules: levels, classes, odds, XP values
+│   │   └── message-budget.js  # Per-chat and global message limits
+│   │
 │   ├── config/
 │   │   └── index.js           # Configuration loader with validation
 │   │
@@ -89,6 +94,7 @@ twitch-saloonbot/
 │   │       ├── command-responses-repo.js  # Multi-response command support
 │   │       ├── counter-repo.js
 │   │       ├── dictionary-repo.js
+│   │       ├── game-repo.js               # Saloon RPG chats, players, daily counts
 │   │       ├── magic-8ball-repo.js
 │   │       ├── object-detection-repo.js   # Object detection configs and logs
 │   │       ├── predefined-settings-repo.js
@@ -130,6 +136,7 @@ twitch-saloonbot/
 │       │   ├── login.js       # Admin login/logout with 2FA
 │       │   ├── object-detection.js  # Stream detection management
 │       │   ├── predefined-commands.js
+│       │   ├── saloon.js      # Saloon RPG admin (agreement, players, theme)
 │       │   └── two-factor.js  # 2FA setup and management
 │       └── views/             # EJS templates for admin UI
 │           ├── layout.ejs
@@ -151,7 +158,7 @@ twitch-saloonbot/
 │           │   └── logs.ejs       # Detection history
 │           └── predefined-commands/
 │
-├── migrations/                # Database migrations (12 migrations)
+├── migrations/                # Database migrations (13 migrations)
 │   ├── 001_initial_schema.sql
 │   ├── 002_chat_scope.sql
 │   ├── 003_predefined_commands.sql
@@ -163,7 +170,8 @@ twitch-saloonbot/
 │   ├── 009_horoscope_cache.sql # Horoscope response cache
 │   ├── 010_object_detection.sql # Stream object detection
 │   ├── 011_auth_twitch_id.sql # Twitch user IDs on auth rows
-│   └── 012_personality_packs.sql # Personality pack schema
+│   ├── 012_personality_packs.sql # Personality pack schema
+│   └── 013_saloon_rpg.sql     # Saloon RPG and per-chat themes
 │
 ├── docker/                    # Docker configuration
 │   ├── Dockerfile            # Non-root user, security hardened
@@ -242,6 +250,17 @@ All tokens are registered with their actual **Twitch user ID** (not empty string
 - **DetectionOrchestrator** (`src/services/detection-orchestrator.js`) - Multi-channel detection manager
 - **DetectionPipeline** (`src/services/detection-pipeline.js`) - Stream→Detection→Chat pipeline
 
+### Saloon RPG
+
+`Game` (`src/game/index.js`) sees each message before the command handlers and must keep these rules:
+- It needs only chat, never channel OAuth or EventSub, so it works in joined chats.
+- It runs only when the admin has recorded the streamer's agreement (`game_chats.agreed_at`), the game is on, and an active owner channel is connected.
+- It speaks only in reply to a chatter, through `MessageBudget`. XP and level-ups are silent.
+- State is saved before sending, and sends are never awaited.
+- Rooms and players are keyed by Twitch ID. Shared Chat copies are ignored.
+
+Themes are per chat: use `personalityRepo.getActivePackForChat` / `setActivePackForChat`.
+
 ### Object Detection Architecture
 
 Real-time stream object detection using YOLOv8 for automated chat messages when objects are detected.
@@ -310,7 +329,7 @@ The application includes comprehensive security features:
 
 ### Database
 
-SQLite database with better-sqlite3. Current schema version: 10
+SQLite database with better-sqlite3. Current schema version: 13
 
 **Core Tables:**
 - `schema_version` - Tracks applied migrations
@@ -337,6 +356,12 @@ SQLite database with better-sqlite3. Current schema version: 10
 - `custom_definitions` - Per-channel custom word definitions
 - `rps_user_stats` - Per-user per-channel RPS statistics
 - `trivia_user_stats` - Per-user per-channel trivia statistics
+
+**Saloon RPG Tables:**
+- `game_chats` - One game per Twitch room: enabled, agreement, message budget
+- `game_players` - Per-room player progress
+- `game_daily` - Per-room daily activity counts
+- `chat_themes` - Personality pack for joined chats that are not registered channels
 
 **Object Detection Tables:**
 - `object_detection_configs` - Per-channel detection settings (enabled, frame interval, confidence)

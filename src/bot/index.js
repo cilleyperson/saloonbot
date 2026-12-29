@@ -8,6 +8,7 @@ const RaidHandler = require('./handlers/raid-handler');
 const SubHandler = require('./handlers/sub-handler');
 const CommandHandler = require('./handlers/command-handler');
 const PredefinedCommandHandler = require('./handlers/predefined-command-handler');
+const Game = require('../game');
 const PersonalityChatClient = require('./personality-chat-client');
 const { getOrchestrator } = require('../services/detection-orchestrator');
 const { createChildLogger } = require('../utils/logger');
@@ -25,6 +26,7 @@ class BotCore {
     this.eventSubListener = null;
     this.channelManager = new ChannelManager();
     this.eventHandler = new EventHandler();
+    this.game = null;
     this.detectionOrchestrator = null;
     this.running = false;
   }
@@ -76,8 +78,13 @@ class BotCore {
     const commandHandler = new CommandHandler(this.chatClient, this.channelManager);
     const predefinedCommandHandler = new PredefinedCommandHandler(this.chatClient, this.channelManager);
 
+    // Chat game. Works from chat alone, so it also runs in chats the bot only joined.
+    this.game?.shutdown();
+    this.game = new Game(this.chatClient, this.channelManager);
+    predefinedCommandHandler.onWin = (chatName, msg, kind) => this.game.awardFromMessage(chatName, msg, kind);
+
     // Set up event handler
-    this.eventHandler.setHandlers({ raidHandler, subHandler, commandHandler, predefinedCommandHandler });
+    this.eventHandler.setHandlers({ raidHandler, subHandler, commandHandler, predefinedCommandHandler, game: this.game });
     this.eventHandler.setChatClient(this.chatClient);
 
     // Set up channel manager
@@ -91,6 +98,8 @@ class BotCore {
     this.chatClient.onMessage((channel, user, message, msg) => {
       this.eventHandler.onChatMessage(channel, user, message, msg);
     });
+
+    this.setupGameNotices();
 
     // Set up connection event handlers
     this.setupConnectionHandlers();
@@ -106,6 +115,26 @@ class BotCore {
 
     logger.info('Bot core initialized');
     return true;
+  }
+
+  /**
+   * Give game XP for raids, subs and gifts. These notices arrive over chat, so
+   * no channel authorization is needed. The game says nothing in response.
+   */
+  setupGameNotices() {
+    const award = (kind) => (channel, _user, _info, msg) => this.game.awardFromMessage(channel, msg, kind);
+    this.chatClient.onRaid(award('raid'));
+    this.chatClient.onSub(award('sub'));
+    this.chatClient.onResub(award('sub'));
+
+    // Credit the gifter, never the recipient. A gift bundle sends one community
+    // notice plus one per gift; the game's per-kind limit counts it once.
+    const awardGifter = (channel, _user, info, msg) => {
+      if (!info.gifterUserId) return; // anonymous
+      this.game.awardFromMessage(channel, msg, 'gift', { userId: info.gifterUserId, username: info.gifter });
+    };
+    this.chatClient.onSubGift(awardGifter);
+    this.chatClient.onCommunitySub(awardGifter);
   }
 
   /**
@@ -155,6 +184,15 @@ class BotCore {
       if (user === this.chatClient.currentNick) {
         logger.debug(`Left channel: ${channel}`);
       }
+    });
+
+    // Twitch rejects messages after say() has resolved (slow mode, duplicates,
+    // timeouts), so these events are the only sign of it.
+    this.chatClient.onMessageFailed((channel, reason) => {
+      logger.warn('Twitch rejected a chat message', { channel, reason });
+    });
+    this.chatClient.onMessageRatelimit((channel) => {
+      logger.warn('Twitch rate limited a chat message', { channel });
     });
 
     // Signature is (text, retryCount). Force a token refresh so twurple's
@@ -241,6 +279,9 @@ class BotCore {
     logger.info('Stopping bot');
 
     try {
+      // First, so no game event fires while connections close
+      this.game?.shutdown();
+
       // Clear the pending post-connect rejoin check (avoid a leaked timer)
       if (this._postConnectTimer) {
         clearTimeout(this._postConnectTimer);
