@@ -99,7 +99,7 @@ twitch-saloonbot/
 │   ├── services/               # Services (9 total: 5 API + 4 detection)
 │   │   ├── advice-api.js      # zenquotes.io integration (quotes/advice)
 │   │   ├── dadjoke-api.js     # icanhazdadjoke.com integration
-│   │   ├── dictionary-api.js  # Free Dictionary API integration
+│   │   ├── dictionary-api.js  # FreeDictionaryAPI.com, Datamuse backup
 │   │   ├── randomfact-api.js  # uselessfacts.jsph.pl integration
 │   │   ├── trivia-api.js      # Open Trivia Database integration
 │   │   ├── stream-capture.js  # HLS stream frame capture (FFmpeg)
@@ -510,7 +510,8 @@ All services use `fetchWithTimeout` from `src/utils/api-client.js` for consisten
 
 - **ZenQuotes API** (`src/services/advice-api.js`) - `https://zenquotes.io/api/random` (quotes with author attribution)
 - **icanhazdadjoke** (`src/services/dadjoke-api.js`) - Random dad jokes
-- **Free Dictionary API** (`src/services/dictionary-api.js`) - `https://api.dictionaryapi.dev/api/v2/entries/en/{word}`
+- **FreeDictionaryAPI.com** (`src/services/dictionary-api.js`) - `https://freedictionaryapi.com/api/v1/entries/en/{word}` (case-sensitive; unknown words return 200 with empty `entries`; 1000 requests/hour; 5 second timeout)
+- **Datamuse** (same file) - `https://api.datamuse.com/words?sp={word}&md=d&max=1`, used only when FreeDictionaryAPI.com fails. Requires an API key from 2027-02-01 (not yet supported here)
 - **Random Useless Facts** (`src/services/randomfact-api.js`) - `https://uselessfacts.jsph.pl/api/v2/facts/random`
 - **Open Trivia Database** (`src/services/trivia-api.js`) - `https://opentdb.com/api.php`
 
