@@ -65,6 +65,13 @@ class ChatClient {
   onJoin = jest.fn();
   onPart = jest.fn();
   onAuthenticationFailure = jest.fn();
+  onRaid = jest.fn();
+  onSub = jest.fn();
+  onResub = jest.fn();
+  onSubGift = jest.fn();
+  onCommunitySub = jest.fn();
+  onMessageFailed = jest.fn();
+  onMessageRatelimit = jest.fn();
   get currentChannels() { return this._channels; }
   get isConnected() { return this._connected; }
   get currentNick() { return 'mockbot'; }

@@ -1,0 +1,145 @@
+<%- include('../layout', { body: `
+<div class="page">
+  ${(function() {
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const base = `/channels/${channel.id}/saloon/${encodeURIComponent(chatName)}`;
+    const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`;
+    const agreed = Boolean(game && game.agreed_at);
+
+    return `
+  <div class="page-header">
+    <div class="page-header-content">
+      <a href="/channels/${channel.id}/saloon" class="back-link">&larr; Back to Saloon RPG</a>
+      <h1 class="page-title">${escapeHtml(chatName)}</h1>
+      <p class="page-subtitle">Saloon RPG</p>
+    </div>
+  </div>
+
+  <div class="page-content">
+    ${commandClash ? `
+    <div class="alert alert-info mb-6">You have a custom command named !saloon. The game answers it instead while it is on in this chat.</div>
+    ` : ''}
+
+    <div class="card mb-6">
+      <div class="card-header">
+        <h3 class="card-title">Game</h3>
+        ${agreed ? `<span class="badge ${game.is_enabled ? 'badge-success' : 'badge-error'}">${game.is_enabled ? 'on' : 'off'}</span>` : ''}
+      </div>
+      <div class="card-body">
+        ${agreed ? `
+        <p class="text-secondary mb-2">Agreement confirmed by ${escapeHtml(game.agreed_by)} on ${escapeHtml(game.agreed_at)} UTC. The streamer can withdraw it by typing <code>!saloon off</code>.</p>
+        <div class="btn-group">
+          <form action="${base}/toggle" method="POST" class="inline-form">${csrf}
+            <button type="submit" class="btn ${game.is_enabled ? 'btn-secondary' : 'btn-primary'}">${game.is_enabled ? 'Turn off' : 'Turn on'}</button>
+          </form>
+          <form action="${base}/withdraw" method="POST" class="inline-form">${csrf}
+            <button type="submit" class="btn btn-danger">Withdraw agreement</button>
+          </form>
+        </div>
+        ` : `
+        <p class="text-secondary mb-2">The game is off. Turn it on only if the streamer has agreed. Your admin name and the date are recorded.</p>
+        <form action="${base}/agree" method="POST">${csrf}
+          <div class="form-group">
+            <label class="form-checkbox">
+              <input type="checkbox" name="agreed" value="yes" required>
+              <span class="form-checkbox-label">The streamer has agreed to the game in their chat</span>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Turn on the game</button>
+        </form>
+        `}
+      </div>
+    </div>
+
+    <div class="card mb-6">
+      <div class="card-header"><h3 class="card-title">Settings</h3></div>
+      <div class="card-body">
+        <form action="${base}/theme" method="POST" class="mb-6">${csrf}
+          <div class="form-group">
+            <label for="pack_id" class="form-label">Theme</label>
+            <select name="pack_id" id="pack_id" class="form-input">
+              <option value="">None</option>
+              ${packs.map(p => `<option value="${p.id}" ${p.id === activePackId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+            <span class="form-hint">Used for all of the bot's themed messages in this chat only.</span>
+          </div>
+          <button type="submit" class="btn btn-secondary">Save theme</button>
+        </form>
+        ${game ? `
+        <form action="${base}/budget" method="POST">${csrf}
+          <div class="form-group">
+            <label for="messages_per_minute" class="form-label">Game messages per minute</label>
+            <input type="number" name="messages_per_minute" id="messages_per_minute" class="form-input" min="${minBudget}" max="${maxBudget}" value="${game.messages_per_minute}" required>
+            <span class="form-hint">Replies over this limit are skipped. The game also has an overall limit across all chats.</span>
+          </div>
+          <button type="submit" class="btn btn-secondary">Save budget</button>
+        </form>
+        ` : ''}
+      </div>
+    </div>
+
+    ${game ? `
+    <div class="card mb-6">
+      <div class="card-header"><h3 class="card-title">Players (${playerCount})</h3></div>
+      ${players.length > 0 ? `
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr><th>#</th><th>Player</th><th>Level</th><th>XP</th><th>Class</th><th>Duels</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${players.map((p, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td><strong>${escapeHtml(p.username)}</strong></td>
+              <td>${p.level}</td>
+              <td>${p.xp}</td>
+              <td>${escapeHtml(p.className)}</td>
+              <td>${p.duels_won}-${p.duels_lost}</td>
+              <td>
+                <div class="btn-group">
+                  <form action="${base}/players/${encodeURIComponent(p.user_id)}/reset" method="POST" class="inline-form">${csrf}
+                    <button type="submit" class="btn btn-sm btn-secondary" onclick="return confirm('Reset this player to level 1?')">Reset</button>
+                  </form>
+                  <form action="${base}/players/${encodeURIComponent(p.user_id)}/delete" method="POST" class="inline-form">${csrf}
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this player and their data?')">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ` : `
+      <div class="card-body"><div class="empty-state"><p>No players yet. Chatters appear here once they earn XP.</p></div></div>
+      `}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Daily activity</h3></div>
+      ${daily.length > 0 ? `
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr><th>Day (UTC)</th><th>Chat messages</th><th>Game commands</th><th>Duels and heists</th><th>Took part</th><th>Skipped replies</th></tr>
+          </thead>
+          <tbody>
+            ${daily.map(d => `
+            <tr><td>${d.day}</td><td>${d.messages}</td><td>${d.commands}</td><td>${d.events}</td><td>${d.joiners}</td><td>${d.dropped}</td></tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ` : `
+      <div class="card-body"><div class="empty-state"><p>No activity recorded yet.</p></div></div>
+      `}
+    </div>
+    ` : ''}
+  </div>
+    `;
+  })()}
+</div>
+`, activePage: 'saloon', channel: channel }) %>

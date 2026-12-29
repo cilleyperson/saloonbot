@@ -59,6 +59,24 @@ A feature-rich, multi-channel Twitch chatbot built with Node.js and the [Twurple
 - **Trivia** (`!trivia`) - Answer trivia questions with a 30-second timer
 - **Trivia Stats** (`!triviastats`) - View your trivia statistics and streak
 
+### Saloon RPG (`!saloon`)
+
+A chat game that needs only chat, so it also works in chats the bot has joined without the streamer connecting their Twitch account.
+
+- Chatters earn 15 XP at most once a minute, silently. Raids, subs, gift subs, RPS wins and trivia wins give XP too.
+- `!saloon me`, `class <name>`, `train <skill>` and `top` manage and show characters.
+- `!saloon duel @name` and `!saloon accept` start and accept a duel, one at a time per chat.
+- `!saloon heist` starts a group event and `!saloon join` joins it. There are 60 seconds to join and a 10-minute cooldown.
+- Each chat keeps its own progress.
+
+**Turning it on:** open a channel in the admin site, choose **Saloon RPG**, pick the chat, and confirm that the streamer has agreed. The bot must be running to look up the chat's Twitch ID.
+
+**Turning it off:** use the same page, or type `!saloon off` as a moderator. If the streamer types it, the agreement is withdrawn and must be confirmed again. Progress is kept.
+
+**Message limits:** the game sends at most 8 messages per 30 seconds across all chats, plus a per-chat limit you can change. Skipped replies are counted on the admin page. Look for `"component":"game"` in the logs for errors, and `Twitch rejected a chat message` for messages Twitch refused.
+
+**Upgrading:** stop the bot before copying `data/bot.db`, because a copy made while it runs can miss recent changes. Migration 013 runs at the next start.
+
 ### Object Detection (Experimental)
 - **YOLO-Powered Detection** - Real-time object detection on live Twitch streams
 - **Stream Capture** - FFmpeg-based frame capture from Twitch streams

@@ -64,7 +64,8 @@ class PredefinedCommandHandler {
   constructor(chatClient, channelManager) {
     this.chatClient = chatClient;
     this.channelManager = channelManager;
-    this.cooldowns = new Map(); // 'channelId_commandName' -> timestamp
+    this.cooldowns = new Map(); // 'channelId_chatName_commandName' -> timestamp
+    this.onWin = null; // (chatName, msg, 'rps' | 'trivia') => void
     this.activeTrivia = new Map(); // 'chatName' -> { question, correctKey, channelId, timeout, participants }
   }
 
@@ -154,7 +155,7 @@ class PredefinedCommandHandler {
     }
 
     // Check cooldown
-    const cooldownKey = `${channelId}_${commandName}`;
+    const cooldownKey = `${channelId}_${chatName}_${commandName}`;
     if (!this.checkCooldown(cooldownKey, settings.cooldown_seconds)) {
       logger.debug(`Predefined command !${commandName} is on cooldown`);
       return false;
@@ -182,7 +183,7 @@ class PredefinedCommandHandler {
           await this.handleHoroscope(chatName, user, args);
           break;
         case 'personality':
-          await this.handlePersonality(channelId, chatName, user, args, msg);
+          await this.handlePersonality(chatName, user, args, msg);
           break;
         case 'randomfact':
           await this.handleRandomfact(chatName, user);
@@ -496,6 +497,7 @@ class PredefinedCommandHandler {
     } else if (RPS_WINS[userChoice] === botChoice) {
       result = 'win';
       stats = rpsStatsRepo.recordWin(channelId, userId, user);
+      this.onWin?.(chatName, msg, 'rps');
     } else {
       result = 'loss';
       stats = rpsStatsRepo.recordLoss(channelId, userId, user);
@@ -661,6 +663,7 @@ class PredefinedCommandHandler {
       // Winner!
       clearTimeout(triviaState.timeout);
       this.activeTrivia.delete(chatName);
+      this.onWin?.(chatName, msg, 'trivia');
 
       // Record correct answer (with error handling for missing table)
       let statsText = '';
@@ -714,14 +717,13 @@ class PredefinedCommandHandler {
   }
 
   /**
-   * Handle !personality command (switch personality pack)
-   * @param {number} channelId - Channel ID
+   * Handle !personality command (switch this chat's personality pack)
    * @param {string} chatName - Chat to respond in
    * @param {string} user - User who triggered the command
    * @param {string[]} args - Command arguments
    * @param {Object} msg - Message object
    */
-  async handlePersonality(channelId, chatName, user, args, msg) {
+  async handlePersonality(chatName, user, args, msg) {
     // Mod-only command
     if (!msg.userInfo?.isMod && !msg.userInfo?.isBroadcaster) {
       await this.chatClient.say(chatName, `🎭 @${user}, only moderators can change the personality.`);
@@ -730,7 +732,7 @@ class PredefinedCommandHandler {
 
     if (args.length === 0) {
       // Show current personality
-      const currentPackId = personalityRepo.getActivePackForChannel(chatName);
+      const currentPackId = personalityRepo.getActivePackForChat(chatName);
       if (currentPackId) {
         const pack = personalityRepo.getPackById(currentPackId);
         await this.chatClient.say(chatName, `🎭 Current personality: ${pack ? pack.name : 'Unknown'}. Use !personality <name> to switch or !personality off to disable.`);
@@ -746,7 +748,7 @@ class PredefinedCommandHandler {
 
     // Handle "off" to disable
     if (packName === 'off' || packName === 'none' || packName === 'disable') {
-      personalityRepo.setActivePackForChannel(channelId, null);
+      personalityRepo.setActivePackForChat(chatName, null);
       await this.chatClient.say(chatName, `🎭 Personality disabled. Bot messages will use default responses.`);
       logger.info(`Personality disabled for channel ${chatName} by ${user}`);
       return;
@@ -762,7 +764,7 @@ class PredefinedCommandHandler {
     }
 
     // Activate the pack
-    personalityRepo.setActivePackForChannel(channelId, pack.id);
+    personalityRepo.setActivePackForChat(chatName, pack.id);
     // Send confirmation through the new personality
     await this.chatClient.sayAs(chatName, `🎭 Switched to ${pack.name} personality!`, 'command_response', {
       user, response: `Switched to ${pack.name} personality!`, command: 'personality'

@@ -1,4 +1,5 @@
 const { getDb } = require('../index');
+const channelRepo = require('./channel-repo');
 const { createChildLogger } = require('../../utils/logger');
 
 const logger = createChildLogger('personality-repo');
@@ -60,7 +61,8 @@ function getAllPacks() {
   const packs = db.prepare(`
     SELECT p.*,
       (SELECT COUNT(*) FROM personality_templates WHERE pack_id = p.id) as template_count,
-      (SELECT COUNT(*) FROM channel_settings WHERE active_personality_pack_id = p.id) as active_channel_count
+      (SELECT COUNT(*) FROM channel_settings WHERE active_personality_pack_id = p.id)
+        + (SELECT COUNT(*) FROM chat_themes WHERE pack_id = p.id) as active_channel_count
     FROM personality_packs p
     ORDER BY p.is_default DESC, p.name ASC
   `).all();
@@ -239,20 +241,38 @@ function getRandomTemplate(packId, eventType) {
 }
 
 /**
- * Get the active pack ID for a channel
- * @param {string} channelName - Channel username (without #)
+ * Get the active pack ID for a chat. A registered channel uses its own setting;
+ * any other chat the bot joined uses its chat_themes row.
+ * @param {string} chatName - Chat name (without #)
  * @returns {number|null} Pack ID or null
  */
-function getActivePackForChannel(channelName) {
-  const db = getDb();
-  const row = db.prepare(`
-    SELECT cs.active_personality_pack_id
-    FROM channel_settings cs
-    JOIN channels c ON cs.channel_id = c.id
-    WHERE LOWER(c.twitch_username) = LOWER(?)
-  `).get(channelName);
+function getActivePackForChat(chatName) {
+  const channel = channelRepo.findByUsername(chatName);
+  const row = channel
+    ? getDb().prepare('SELECT active_personality_pack_id AS pack_id FROM channel_settings WHERE channel_id = ?').get(channel.id)
+    : getDb().prepare('SELECT pack_id FROM chat_themes WHERE chat_name = ?').get(chatName.toLowerCase());
 
-  return row?.active_personality_pack_id || null;
+  return row?.pack_id || null;
+}
+
+/**
+ * Set the active pack for a chat, without touching any other chat's theme
+ * @param {string} chatName - Chat name (without #)
+ * @param {number|null} packId - Pack ID or null to disable
+ */
+function setActivePackForChat(chatName, packId) {
+  const channel = channelRepo.findByUsername(chatName);
+  const name = chatName.toLowerCase();
+  if (channel) {
+    setActivePackForChannel(channel.id, packId);
+  } else if (packId) {
+    getDb().prepare(`
+      INSERT INTO chat_themes (chat_name, pack_id) VALUES (?, ?)
+      ON CONFLICT(chat_name) DO UPDATE SET pack_id = excluded.pack_id, updated_at = CURRENT_TIMESTAMP
+    `).run(name, packId);
+  } else {
+    getDb().prepare('DELETE FROM chat_themes WHERE chat_name = ?').run(name);
+  }
 }
 
 /**
@@ -456,7 +476,8 @@ module.exports = {
   duplicatePack,
   getTemplatesByPack,
   getRandomTemplate,
-  getActivePackForChannel,
+  getActivePackForChat,
+  setActivePackForChat,
   setActivePackForChannel,
   saveTemplates,
   addTemplate,

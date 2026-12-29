@@ -26,6 +26,7 @@ const predefinedCommandRoutes = require('./routes/predefined-commands');
 const twoFactorRoutes = require('./routes/two-factor');
 const objectDetectionRoutes = require('./routes/object-detection');
 const personalityRoutes = require('./routes/personality');
+const saloonRoutes = require('./routes/saloon');
 
 const logger = createChildLogger('web');
 
@@ -192,6 +193,7 @@ function createApp() {
   app.use('/channels', requireAuth, counterRoutes);
   app.use('/channels', requireAuth, chatMembershipRoutes);
   app.use('/channels', requireAuth, predefinedCommandRoutes);
+  app.use('/channels', requireAuth, saloonRoutes);
 
   // Account routes (2FA, security settings)
   app.use('/account', requireAuth, twoFactorRoutes);
