@@ -38,7 +38,7 @@ const STARTER_TEMPLATES = {
   'sub_notification': ['Thank you for subscribing, @{user}!'],
   'resub_notification': ['Thank you for resubscribing for {months} months, @{user}!'],
   'gift_sub_notification': ['Thank you {gifter} for gifting {gift_count} subs!'],
-  'trivia_question': ['TRIVIA TIME! Category: {category} | Difficulty: {difficulty}'],
+  'trivia_question': ['TRIVIA TIME! Category: {category} | Difficulty: {difficulty} | {question}'],
   'trivia_correct': ['@{user} got it right! The answer was {answer}! +{points} points!'],
   'trivia_timeout': ['Time\'s up! The correct answer was {answer}'],
   'rps_result': ['@{user} threw {user_choice} vs {bot_choice}! {result}!'],
@@ -237,7 +237,14 @@ function getRandomTemplate(packId, eventType) {
 
   if (templates.length === 0) return null;
   const idx = Math.floor(Math.random() * templates.length);
-  return templates[idx].template_text;
+  const template = templates[idx].template_text;
+
+  // The seeded pack and packs made from old starter templates leave the question
+  // out, which would make the round unanswerable.
+  if (eventType === 'trivia_question' && !/\{(question|original)\}/.test(template)) {
+    return `${template} | {question}`;
+  }
+  return template;
 }
 
 /**

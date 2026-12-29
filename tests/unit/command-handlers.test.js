@@ -9,6 +9,7 @@ const settingsRepo = require('../../src/database/repositories/settings-repo');
 const commandRepo = require('../../src/database/repositories/command-repo');
 const predefinedRepo = require('../../src/database/repositories/predefined-settings-repo');
 const personalityRepo = require('../../src/database/repositories/personality-repo');
+const triviaApi = require('../../src/services/trivia-api');
 const CommandHandler = require('../../src/bot/handlers/command-handler');
 const PredefinedCommandHandler = require('../../src/bot/handlers/predefined-command-handler');
 const PersonalityChatClient = require('../../src/bot/personality-chat-client');
@@ -64,6 +65,25 @@ describe('built-in commands', () => {
     await handler.handle('#friend', 'mod', '!personality cowboy saloon', msg);
     expect(personalityRepo.getActivePackForChat('friend')).toBe(1);
     expect(personalityRepo.getActivePackForChat('home')).toBeNull();
+  });
+
+  it('themed trivia always shows the question, once', async () => {
+    enable('trivia');
+    jest.spyOn(triviaApi, 'fetchQuestion').mockResolvedValue({
+      question: 'What is 2+2?', correctAnswer: '4', allAnswers: ['4', '5'], category: 'Math', difficulty: 'Easy'
+    });
+    const shown = async (chatName, template) => {
+      const pack = personalityRepo.createPack(`Pack ${chatName}`);
+      personalityRepo.saveTemplates(pack.id, { trivia_question: [template] });
+      personalityRepo.setActivePackForChat(chatName, pack.id);
+      raw.say.mockClear();
+      await handler.handle(`#${chatName}`, 'mod', '!trivia', msg);
+      clearTimeout(handler.activeTrivia.get(chatName).timeout);
+      return raw.say.mock.calls[0][1];
+    };
+    expect(await shown('a', 'Howdy! {category}')).toBe('Howdy! Math | What is 2+2?');
+    expect(await shown('b', '{question} Partner?')).toBe('What is 2+2? Partner?');
+    expect(await shown('c', 'Yee {original}')).toBe('Yee 🎯 TRIVIA TIME! What is 2+2?');
   });
 
   it('reports an RPS win, but not a loss', async () => {
