@@ -85,9 +85,13 @@ returns to "joined M of M"; the bot responds in chat.
 - **Chat Membership says "Drift detected" and never clears.** The bot is connected
   but can't join — usually a revoked bot token. Check Token Health; re-auth the
   bot if `permanent_failure`.
-- **Object detection isn't firing in Docker.** Detection is opt-in in containers
-  — the YOLO model is gitignored and mounted, not baked in. See the project's
-  Docker docs; this is unrelated to auth health.
+- **Object detection isn't firing in Docker.** The image has no FFmpeg or
+  Streamlink, so it cannot capture streams. See
+  [docker/README.md](../../docker/README.md#object-detection); this is unrelated
+  to auth health.
+- **The bot is in a chat but its messages don't appear.** Look for `Twitch
+  rejected a chat message` (slow mode or another chat restriction) or `Twitch rate
+  limited a chat message` in the logs.
 - **No alerts arriving.** `DISCORD_ALERT_WEBHOOK` is unset or wrong, or the
   failure was transient (alerts fire only on `permanent_failure` / retry
   exhaustion). Transient recoveries are logged, not alerted.

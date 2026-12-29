@@ -7,7 +7,7 @@ This file provides project-specific context and development mandates for Saloon 
 Saloon Bot is a robust Node.js application that integrates with the Twitch API (via Twurple v8) to provide automated chat services across multiple channels. It features a secure Express.js-based admin dashboard for configuration and management.
 
 ### Key Technologies
-- **Runtime:** Node.js 20+
+- **Runtime:** Node.js 24+
 - **Twitch Integration:** `twurple` (API, Auth, Chat, EventSub)
 - **Database:** SQLite with `better-sqlite3`
 - **Web Framework:** Express.js with EJS templates
@@ -19,7 +19,9 @@ Saloon Bot is a robust Node.js application that integrates with the Twitch API (
 - **AuthManager:** Centralized multi-user `RefreshingAuthProvider`. All Twitch clients (API, Chat, EventSub) MUST share this provider.
 - **BotCore:** Singleton managing the lifecycle of all bot components.
 - **Repository Pattern:** Database operations are abstracted into repositories (`src/database/repositories/`).
-- **Detection Pipeline:** FFmpeg/Streamlink captures frames $\rightarrow$ YOLOv8 analyzes $\rightarrow$ Chat triggers based on rules.
+- **Personality:** `PersonalityChatClient` wraps the chat client. Use `sayAs()` for themed messages and `say()` for plain ones. Themes are per chat.
+- **Saloon RPG:** `Game` (`src/game/`) sees each message before the command handlers. It must work from chat alone, without channel authorization. See `docs/saloon-rpg.md`.
+- **Detection Pipeline:** FFmpeg/Streamlink captures frames → YOLOv8 analyzes → Chat triggers based on rules.
 
 ---
 
@@ -54,7 +56,7 @@ node scripts/migrate-tokens.js      # Encrypt existing OAuth tokens
 
 ### 1. Database & Migrations
 - **Never** perform direct SQL queries. Use the established repository layer in `src/database/repositories/`.
-- **Migrations:** Add new `.sql` files to the `migrations/` directory. They are applied automatically on startup via `src/database/schema.js`.
+- **Migrations:** Add new `.sql` files to the `migrations/` directory. They are applied automatically on startup via `src/database/schema.js`. There is no transaction around a migration, so write statements that are safe to run again.
 
 ### 2. Security Mandates
 - **Redaction:** Use the Winston logger (`src/utils/logger.js`) and ensure sensitive data (passwords, tokens) is never logged.
@@ -89,6 +91,7 @@ node scripts/migrate-tokens.js      # Encrypt existing OAuth tokens
 ---
 
 ## Directory Structure Highlights
+- `src/game/`: Saloon RPG rules, message limits and events.
 - `src/bot/`: Core bot logic and Twitch event handlers.
 - `src/web/`: Express app, routes, and admin interface.
 - `src/database/`: SQLite schema, migrations, and repositories.

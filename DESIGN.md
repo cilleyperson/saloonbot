@@ -65,10 +65,10 @@ Light/dark theme via `data-theme` attribute on `<html>`. Toggled in `public/js/t
 
 ### Forms
 ```
-.form-group > .form-label + .form-input + .form-hint
-.form-checkbox > input[type=checkbox] + .form-checkbox-label
-.form-radio > input[type=radio] + .form-radio-label
-.form-radio-group (container for radio options)
+.form-group > .form-label + .form-input + .form-help
+.form-select, .form-textarea, .form-error, .form-actions
+.checkbox-group > label.checkbox-label > input[type=checkbox]
+.radio-group > label.radio-label > input[type=radio]
 ```
 
 ### Buttons
@@ -77,12 +77,15 @@ Light/dark theme via `data-theme` attribute on `<html>`. Toggled in `public/js/t
 - `.btn-secondary` — neutral
 - `.btn-danger` — destructive
 - `.btn-ghost` — text only
-- `.btn-sm` — small variant
+- `.btn-success`, `.btn-warning`, `.btn-outline`
+- `.btn-sm`, `.btn-lg` — sizes
+- `.btn-group` — a row of buttons
 - `.btn-icon` — icon only
 
 ### Badges
 - `.badge` — base
 - `.badge-success` — green
+- `.badge-warning` — amber
 - `.badge-error` — red
 - `.badge-info` — blue
 - `.badge-secondary` — neutral
@@ -105,9 +108,8 @@ Light/dark theme via `data-theme` attribute on `<html>`. Toggled in `public/js/t
 
 ### Stat Cards (dashboard)
 ```
-.stats-grid > .stat-card > .stat-icon + .stat-content
-.stat-icon-success, .stat-icon-error, .stat-icon-primary
-.stat-content > .stat-value + .stat-label
+.stats-grid > .stat-card > .stat-value + .stat-label
+.stat-card-success, .stat-card-warning, .stat-card-error
 ```
 
 ### Grid
@@ -115,7 +117,7 @@ Light/dark theme via `data-theme` attribute on `<html>`. Toggled in `public/js/t
 .grid.grid-cols-2.gap-4
 ```
 
-## Personality Pack Components (new)
+## Personality Pack Components
 
 ### Editor Layout
 ```
