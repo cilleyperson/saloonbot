@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Twitch chatbot called "Saloon Bot" built with Node.js and the Twurple library (v8.x). The bot supports multiple Twitch channels with per-channel configuration, custom commands with emoji support, counters, predefined commands (Magic 8 Ball, Dad Jokes, Dictionary, Rock Paper Scissors, Trivia, Random Facts, Advice, Bot Commands List), and automatic notifications. Features a secure web-based admin interface with authentication, two-factor authentication (TOTP), token encryption, CSRF protection, and HTTPS support.
+This is a Twitch chatbot called "Saloon Bot" built with Node.js and the Twurple library (v8.x). The bot supports multiple Twitch channels with per-channel configuration, custom commands with emoji support, counters, predefined commands (Magic 8 Ball, Dad Jokes, Dictionary, Rock Paper Scissors, Trivia, Random Facts, Advice, Horoscope, Personality, Bot Commands List), a chat game (Saloon RPG), per-chat personality packs, and automatic notifications. Features a secure web-based admin interface with authentication, two-factor authentication (TOTP), token encryption, CSRF protection, and HTTPS support.
 
 ## Commands
 
@@ -54,13 +54,15 @@ cd docker && docker compose up -d
 ## Project Structure
 
 ```
-twitch-saloonbot/
+saloonbot/
 ├── index.js                 # Application entry point
 ├── package.json             # Dependencies and scripts
 ├── .env.example             # Environment template
 ├── CLAUDE.md                # AI assistant context (this file)
 ├── README.md                # User documentation
-├── LICENSE.md               # GPL-3.0 license
+├── DESIGN.md                # Admin UI design system
+├── GEMINI.md                # Context for Gemini
+├── LICENSE                  # GPL-3.0 license
 │
 ├── src/
 │   ├── bot/                    # Bot core functionality
@@ -68,11 +70,20 @@ twitch-saloonbot/
 │   │   ├── auth-manager.js    # OAuth and token management
 │   │   ├── channel-manager.js # Multi-channel connection handling
 │   │   ├── event-handler.js   # Event routing
+│   │   ├── personality-chat-client.js # ChatClient wrapper that applies themes
 │   │   └── handlers/
 │   │       ├── command-handler.js           # !commands and word++ counters
 │   │       ├── predefined-command-handler.js # Predefined commands
 │   │       ├── raid-handler.js              # Raid shoutout logic
 │   │       └── sub-handler.js               # Subscription notifications
+│   │
+│   ├── game/                   # Saloon RPG (!saloon), driven by chat only
+│   │   ├── index.js           # Game class: XP, commands, duels, heists
+│   │   ├── rules.js           # Pure rules: levels, classes, odds, XP values
+│   │   └── message-budget.js  # Per-chat and global message limits
+│   │
+│   ├── constants/
+│   │   └── yolo-classes.js    # YOLO object class names
 │   │
 │   ├── config/
 │   │   └── index.js           # Configuration loader with validation
@@ -80,7 +91,7 @@ twitch-saloonbot/
 │   ├── database/
 │   │   ├── index.js           # SQLite connection (better-sqlite3)
 │   │   ├── schema.js          # Table creation and migrations
-│   │   └── repositories/      # Data access layer (14 repos)
+│   │   └── repositories/      # Data access layer (17 repos)
 │   │       ├── admin-user-repo.js    # Admin user authentication
 │   │       ├── auth-repo.js          # OAuth tokens (encrypted)
 │   │       ├── channel-repo.js
@@ -89,19 +100,24 @@ twitch-saloonbot/
 │   │       ├── command-responses-repo.js  # Multi-response command support
 │   │       ├── counter-repo.js
 │   │       ├── dictionary-repo.js
+│   │       ├── game-repo.js               # Saloon RPG chats, players, daily counts
+│   │       ├── horoscope-repo.js          # Horoscope cache
 │   │       ├── magic-8ball-repo.js
 │   │       ├── object-detection-repo.js   # Object detection configs and logs
+│   │       ├── personality-repo.js        # Personality packs and per-chat themes
 │   │       ├── predefined-settings-repo.js
 │   │       ├── rps-stats-repo.js
 │   │       ├── settings-repo.js
 │   │       └── trivia-stats-repo.js       # Trivia game statistics
 │   │
-│   ├── services/               # Services (9 total: 5 API + 4 detection)
+│   ├── services/               # Services (11 total: 6 API + 5 detection)
 │   │   ├── advice-api.js      # zenquotes.io integration (quotes/advice)
 │   │   ├── dadjoke-api.js     # icanhazdadjoke.com integration
 │   │   ├── dictionary-api.js  # FreeDictionaryAPI.com, Datamuse backup
+│   │   ├── horoscope-api.js   # horoscope.com page, cached daily
 │   │   ├── randomfact-api.js  # uselessfacts.jsph.pl integration
 │   │   ├── trivia-api.js      # Open Trivia Database integration
+│   │   ├── stream-status.js   # Twitch live status checks
 │   │   ├── stream-capture.js  # HLS stream frame capture (FFmpeg)
 │   │   ├── yolo-detection.js  # YOLOv8 ONNX inference service
 │   │   ├── detection-orchestrator.js  # Multi-channel detection manager
@@ -120,7 +136,7 @@ twitch-saloonbot/
 │       ├── index.js           # Express app setup with security middleware
 │       ├── middleware/        # Express middleware
 │       │   └── auth.js        # Authentication (requireAuth, setLocals)
-│       ├── routes/            # HTTP route handlers (11 routes)
+│       ├── routes/            # HTTP route handlers (12 routes)
 │       │   ├── auth.js        # Twitch OAuth routes
 │       │   ├── channels.js
 │       │   ├── chat-memberships.js
@@ -129,7 +145,9 @@ twitch-saloonbot/
 │       │   ├── dashboard.js
 │       │   ├── login.js       # Admin login/logout with 2FA
 │       │   ├── object-detection.js  # Stream detection management
+│       │   ├── personality.js # Personality pack editor, import, export
 │       │   ├── predefined-commands.js
+│       │   ├── saloon.js      # Saloon RPG admin (agreement, players, theme)
 │       │   └── two-factor.js  # 2FA setup and management
 │       └── views/             # EJS templates for admin UI
 │           ├── layout.ejs
@@ -139,6 +157,7 @@ twitch-saloonbot/
 │           ├── error.ejs
 │           ├── account/       # Account security settings
 │           │   ├── security.ejs
+│           │   ├── 2fa-backup-codes.ejs
 │           │   ├── 2fa-setup.ejs
 │           │   └── 2fa-verify-action.ejs
 │           ├── channels/
@@ -149,9 +168,11 @@ twitch-saloonbot/
 │           │   ├── index.ejs      # Overview and status
 │           │   ├── channel.ejs    # Per-channel config
 │           │   └── logs.ejs       # Detection history
-│           └── predefined-commands/
+│           ├── personality/
+│           ├── predefined-commands/
+│           └── saloon/        # Saloon RPG pages
 │
-├── migrations/                # Database migrations (12 migrations)
+├── migrations/                # Database migrations (13 migrations)
 │   ├── 001_initial_schema.sql
 │   ├── 002_chat_scope.sql
 │   ├── 003_predefined_commands.sql
@@ -163,7 +184,8 @@ twitch-saloonbot/
 │   ├── 009_horoscope_cache.sql # Horoscope response cache
 │   ├── 010_object_detection.sql # Stream object detection
 │   ├── 011_auth_twitch_id.sql # Twitch user IDs on auth rows
-│   └── 012_personality_packs.sql # Personality pack schema
+│   ├── 012_personality_packs.sql # Personality pack schema
+│   └── 013_saloon_rpg.sql     # Saloon RPG and per-chat themes
 │
 ├── docker/                    # Docker configuration
 │   ├── Dockerfile            # Non-root user, security hardened
@@ -174,14 +196,17 @@ twitch-saloonbot/
 │   ├── generate-certs.sh     # Generate self-signed SSL certificates
 │   ├── create-admin.js       # Create admin user (interactive)
 │   ├── migrate-tokens.js     # Encrypt existing OAuth tokens
-│   └── download-yolo-model.js # Download YOLOv8 ONNX model
+│   ├── download-yolo-model.js # Download YOLOv8 ONNX model
+│   └── migrate-auth-twitch-ids.js # Backfill Twitch user IDs
 │
 ├── models/                    # ML model files (gitignored)
 │   ├── README.md             # Model download instructions
 │   └── yolov8n.onnx          # YOLOv8 nano model (download required)
 │
 ├── public/                    # Static web assets
-│   └── css/style.css
+│   ├── css/style.css
+│   ├── images/              # Logo and icons
+│   └── js/                  # Theme, navigation, toasts
 │
 ├── data/                      # Runtime data (gitignored)
 │   └── bot.db                # SQLite database
@@ -192,14 +217,15 @@ twitch-saloonbot/
 │
 ├── tests/                     # Jest test suite
 │   ├── setup.js              # Test configuration
-│   ├── unit/                 # Unit tests
-│   │   └── totp.test.js
-│   └── integration/          # Integration tests
-│       └── two-factor.test.js
+│   ├── __mocks__/twurple.js  # Fake Twitch clients
+│   ├── unit/                 # Handlers, game, services, utilities
+│   └── integration/          # Admin login, 2FA, auth recovery, Saloon RPG pages
 │
 └── docs/                      # Documentation
+    ├── saloon-rpg.md         # Saloon RPG guide and rules
+    ├── personality-packs.md  # Personality packs guide
     ├── reliability/          # Auth-resilience + CI/security docs (Diataxis)
-    └── sec-review-1/         # Security review documentation
+    └── (others)              # Historical plans and reviews, not current behavior
 ```
 
 ## Architecture
@@ -239,8 +265,29 @@ All tokens are registered with their actual **Twitch user ID** (not empty string
 - **EventHandler** (`src/bot/event-handler.js`) - Routes events to appropriate handlers
 - **CommandHandler** (`src/bot/handlers/command-handler.js`) - Custom commands and counters
 - **PredefinedCommandHandler** (`src/bot/handlers/predefined-command-handler.js`) - Built-in commands
+- **PersonalityChatClient** (`src/bot/personality-chat-client.js`) - Wraps the ChatClient. Use `sayAs()` for themed messages and `say()` for plain ones
+- **Game** (`src/game/index.js`) - Saloon RPG
 - **DetectionOrchestrator** (`src/services/detection-orchestrator.js`) - Multi-channel detection manager
 - **DetectionPipeline** (`src/services/detection-pipeline.js`) - Stream→Detection→Chat pipeline
+
+### Saloon RPG
+
+`Game` (`src/game/index.js`) sees each message before the command handlers and must keep these rules:
+- It needs only chat, never channel OAuth or EventSub, so it works in joined chats.
+- It runs only when the admin has recorded the streamer's agreement (`game_chats.agreed_at`), the game is on, and an active owner channel is connected.
+- It speaks only in reply to a chatter, through `MessageBudget`. XP and level-ups are silent.
+- State is saved before sending, and sends are never awaited.
+- Rooms and players are keyed by Twitch ID. Shared Chat copies are ignored.
+
+Player-facing rules, limits and admin steps are in [docs/saloon-rpg.md](docs/saloon-rpg.md); update it when `rules.js` or the limits change.
+
+### Personality Packs
+
+Themes are per chat: use `personalityRepo.getActivePackForChat` / `setActivePackForChat`. Registered channels store their theme in `channel_settings.active_personality_pack_id`; other joined chats use `chat_themes`. Message types and variables are in [docs/personality-packs.md](docs/personality-packs.md).
+
+### Command Cooldowns
+
+Custom and predefined command cooldowns are kept in memory and keyed by owner channel, chat and command, so chats do not block each other.
 
 ### Object Detection Architecture
 
@@ -263,9 +310,10 @@ Real-time stream object detection using YOLOv8 for automated chat messages when 
 
 **Configuration Options:**
 - `is_enabled` - Enable/disable detection for channel
-- `frame_interval_ms` - How often to capture frames (default: 5000ms)
-- `min_confidence` - Minimum confidence threshold (default: 0.5)
-- Detection rules: object class, confidence threshold, chat message template, cooldown
+- `frame_interval_ms` - How often to capture frames (default: 1000ms, 500-10000)
+- `cooldown_seconds` - Wait between messages for the same object class (default: 30)
+- `max_concurrent_detections` - Default: 1
+- Detection rules: object class, `min_confidence` (default: 0.5), chat message template
 
 **Database Tables:**
 - `object_detection_configs` - Per-channel detection settings
@@ -273,7 +321,7 @@ Real-time stream object detection using YOLOv8 for automated chat messages when 
 - `object_detection_logs` - Detection event history for analytics
 
 **Requirements:**
-- FFmpeg installed on system (for stream capture)
+- FFmpeg and Streamlink installed on system (for stream capture)
 - YOLOv8 ONNX model file in `models/` directory (download with `node scripts/download-yolo-model.js`)
 
 ### Security Architecture
@@ -283,7 +331,8 @@ The application includes comprehensive security features:
 **Authentication:**
 - Admin users stored with bcrypt-hashed passwords (cost factor 12)
 - Session-based authentication with secure cookies
-- Account lockout after 5 failed attempts (15-minute duration)
+- Account lockout after 5 failed passwords or 2FA codes (15-minute duration)
+- Twitch OAuth routes (`/auth/bot`, `/auth/callback`, ...) require an admin session
 - Session regeneration after login
 - Two-factor authentication (TOTP) with RFC 6238 compliance
 - Backup codes (10 codes, 8 hex chars each, bcrypt hashed)
@@ -297,7 +346,7 @@ The application includes comprehensive security features:
 **Web Security:**
 - Helmet middleware for security headers (CSP, X-Frame-Options, etc.)
 - CSRF protection via @dr.pogodin/csurf (maintained fork)
-- Rate limiting (100 req/15min global, 10 req/15min auth)
+- Rate limiting (100 req/15min global; 10/15min each for login and 2FA submissions and for the OAuth routes)
 - Body parser limits (10kb)
 - Sensitive data redaction in logs
 - Multipart form CSRF validation via query string for file uploads
@@ -310,7 +359,7 @@ The application includes comprehensive security features:
 
 ### Database
 
-SQLite database with better-sqlite3. Current schema version: 10
+SQLite database with better-sqlite3. Current schema version: 13
 
 **Core Tables:**
 - `schema_version` - Tracks applied migrations
@@ -338,8 +387,18 @@ SQLite database with better-sqlite3. Current schema version: 10
 - `rps_user_stats` - Per-user per-channel RPS statistics
 - `trivia_user_stats` - Per-user per-channel trivia statistics
 
+**Personality and Cache Tables:**
+- `personality_packs`, `personality_templates` - Themed message templates (Cowboy Saloon is seeded)
+- `horoscope_cache` - Daily horoscope responses
+
+**Saloon RPG Tables:**
+- `game_chats` - One game per Twitch room: enabled, agreement, message budget
+- `game_players` - Per-room player progress
+- `game_daily` - Per-room daily activity counts
+- `chat_themes` - Personality pack for joined chats that are not registered channels
+
 **Object Detection Tables:**
-- `object_detection_configs` - Per-channel detection settings (enabled, frame interval, confidence)
+- `object_detection_configs` - Per-channel detection settings (enabled, frame interval, cooldown)
 - `object_detection_rules` - Detection rules with object class, threshold, and message template
 - `object_detection_logs` - Detection event history (channel, object, confidence, timestamp)
 
@@ -354,7 +413,9 @@ Express.js server with EJS templates and comprehensive security:
 - Command CRUD with cooldowns, user levels, emoji, chat scopes, and multiple responses
 - Bulk import of command responses from text files
 - Counter management with emoji and chat scopes
-- Predefined command configuration (10 commands)
+- Predefined command configuration (12 commands)
+- Saloon RPG management per chat (agreement, on/off, theme, message limit, players)
+- Personality pack editor with preview, import and export
 - Magic 8 Ball response management
 - Custom dictionary definitions
 - RPS leaderboard and stats
@@ -399,7 +460,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - Use `createChildLogger('component-name')` for component-specific logging
 - Templates use `{variable}` syntax, processed by `src/utils/template.js`
 - Settings are per-channel, stored in `channel_settings` table
-- Predefined commands check settings before custom commands
+- Message order: Saloon RPG, then predefined commands, then custom commands and counters
 - Use `splitMessage()` from `src/utils/message-splitter.js` for long responses
 - Migrations run automatically on startup via `initializeSchema()`
 - Token encryption/decryption is automatic in auth-repo.js
@@ -476,8 +537,8 @@ merge gate (branch protection on master):
 - **Test + audit job:** `npm ci`, `npm test`, then two `npm audit` gates — prod deps
   must be clean at any severity (`--omit=dev --audit-level=low`) and nothing may be
   high+ anywhere (`--audit-level=high`).
-- **Docker build + boot job:** builds the real Alpine image, runs a native-module +
-  sharp-on-musl acceptance check, and boots the container asserting `/healthz` is healthy.
+- **Docker build + boot job:** builds the real production image, runs a native-module +
+  sharp acceptance check, and boots the container asserting `/healthz` is healthy.
 
 Dependabot (`.github/dependabot.yml`) opens weekly grouped patch/minor PRs that
 auto-merge after CI passes (`.github/workflows/dependabot-automerge.yml`); majors
@@ -493,8 +554,9 @@ The Docker base image is **glibc** (`node:24-bookworm-slim`), not Alpine/musl: `
 ships only glibc prebuilts, so YOLO inference cannot load on musl. (CI's native-acceptance
 step enforces this.)
 
-The YOLO model (`models/*.onnx`) is gitignored and not baked into the image, so object
-detection is **opt-in** in containers. Run `node scripts/download-yolo-model.js` on the
+The image does not include FFmpeg or Streamlink, so object detection **cannot capture
+streams in containers** until both are added to `docker/Dockerfile`. The YOLO model
+(`models/*.onnx`) is gitignored and not baked in either. Run `node scripts/download-yolo-model.js` on the
 host; the compose files mount `../models:/app/models:ro` to make it available. Without a
 model, detection logs a warning and the bot serves everything else (graceful degradation).
 
@@ -506,14 +568,15 @@ model, detection logs a warning and the bot serves everything else (graceful deg
 - Channel scopes: `channel:read:subscriptions`, `moderator:read:followers`, `moderator:manage:shoutouts`
 
 ### External API Services
-All services use `fetchWithTimeout` from `src/utils/api-client.js` for consistent timeout handling (10 seconds).
+All services use `fetchWithTimeout` from `src/utils/api-client.js` (10 seconds unless noted).
 
 - **ZenQuotes API** (`src/services/advice-api.js`) - `https://zenquotes.io/api/random` (quotes with author attribution)
 - **icanhazdadjoke** (`src/services/dadjoke-api.js`) - Random dad jokes
 - **FreeDictionaryAPI.com** (`src/services/dictionary-api.js`) - `https://freedictionaryapi.com/api/v1/entries/en/{word}` (case-sensitive; unknown words return 200 with empty `entries`; 1000 requests/hour; 5 second timeout)
 - **Datamuse** (same file) - `https://api.datamuse.com/words?sp={word}&md=d&max=1`, used only when FreeDictionaryAPI.com fails. Requires an API key from 2027-02-01 (not yet supported here)
 - **Random Useless Facts** (`src/services/randomfact-api.js`) - `https://uselessfacts.jsph.pl/api/v2/facts/random`
-- **Open Trivia Database** (`src/services/trivia-api.js`) - `https://opentdb.com/api.php`
+- **Horoscope.com** (`src/services/horoscope-api.js`) - reads the daily horoscope web page (15 second timeout), cached in `horoscope_cache`
+- **Open Trivia Database** (`src/services/trivia-api.js`) - `https://opentdb.com/api.php` (15 second timeout)
 
 ## Twurple Documentation
 
@@ -551,7 +614,7 @@ docker compose exec bot node scripts/create-admin.js
 docker compose build --no-cache && docker compose up -d
 ```
 
-Environment variables for Docker are configured in `docker/.env`.
+Environment variables for Docker are read from `.env` in the project root. See [docker/README.md](docker/README.md).
 
 ## HTTPS Support
 

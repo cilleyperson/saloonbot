@@ -33,7 +33,7 @@ class CommandHandler {
   constructor(chatClient, channelManager) {
     this.chatClient = chatClient;
     this.channelManager = channelManager;
-    this.cooldowns = new Map(); // 'channelId_commandName' -> timestamp
+    this.cooldowns = new Map(); // 'channelId_chatName_commandName' -> timestamp
   }
 
   /**
@@ -130,7 +130,7 @@ class CommandHandler {
     }
 
     // Check cooldown
-    const cooldownKey = `${channelId}_${command.name}`;
+    const cooldownKey = `${channelId}_${chatName}_${command.name}`;
     if (!this.checkCooldown(cooldownKey, cmd.cooldown_seconds)) {
       logger.debug(`Command !${command.name} is on cooldown`);
       return;

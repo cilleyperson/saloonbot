@@ -11,6 +11,7 @@ class EventHandler {
     this.subHandler = null;
     this.commandHandler = null;
     this.predefinedCommandHandler = null;
+    this.game = null;
     this.chatClient = null;
   }
 
@@ -18,11 +19,12 @@ class EventHandler {
    * Set the handlers
    * @param {Object} handlers - Handler instances
    */
-  setHandlers({ raidHandler, subHandler, commandHandler, predefinedCommandHandler }) {
+  setHandlers({ raidHandler, subHandler, commandHandler, predefinedCommandHandler, game }) {
     this.raidHandler = raidHandler;
     this.subHandler = subHandler;
     this.commandHandler = commandHandler;
     this.predefinedCommandHandler = predefinedCommandHandler;
+    this.game = game || null;
   }
 
   /**
@@ -121,7 +123,12 @@ class EventHandler {
    * @param {Object} msg - Full message object
    */
   async onChatMessage(channel, user, message, msg) {
-    // Try predefined commands first
+    // Chat game: awards XP silently and answers !saloon
+    if (this.game?.onMessage(channel, message, msg)) {
+      return;
+    }
+
+    // Then predefined commands
     if (this.predefinedCommandHandler) {
       try {
         const handled = await this.predefinedCommandHandler.handle(channel, user, message, msg);

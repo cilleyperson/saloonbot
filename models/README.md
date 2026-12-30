@@ -14,7 +14,7 @@ The object detection feature requires a YOLOv8 model in ONNX format. The recomme
 
 ## Download Options
 
-### Option 1: Download from Ultralytics (Recommended)
+### Option 1: Export with Ultralytics
 
 1. Install ultralytics Python package:
    ```bash
@@ -37,9 +37,9 @@ Download pre-converted ONNX models from:
 
 Look for `yolov8n.onnx` in the releases.
 
-### Option 3: Use the Download Script
+### Option 3: Use the Download Script (Recommended)
 
-Run the provided download script:
+From the project root:
 ```bash
 node scripts/download-yolo-model.js
 ```

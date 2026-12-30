@@ -16,7 +16,7 @@ see [howto-operate-bot-connection.md](./howto-operate-bot-connection.md).
 | `src/bot/auth-manager.js` | Token lifecycle: refresh, recovery, proactive sweep, failure classification, health |
 | `src/bot/channel-manager.js` | Chat membership health, rejoin, EventSub re-subscription |
 | `src/bot/index.js` | Wires chat/EventSub events to recovery; `rejoinChannelsOnReconnect` |
-| `src/bot/personality-chat-client.js` | Proxies `currentChannels` / `isConnected` for health checks |
+| `src/bot/personality-chat-client.js` | Applies per-chat themes; proxies `currentChannels` / `isConnected` for health checks and the chat events |
 | `src/utils/alert.js` | Operator alerts (Discord webhook), deduped, non-throwing |
 | `src/web/routes/dashboard.js` | Dashboard panels + `/health/auth` JSON |
 
@@ -118,6 +118,9 @@ after a 3-second settle, the bot calls `rejoinMissing()` and logs membership
 health. `onAuthenticationFailure(text, retryCount)` triggers `recoverUser(botId)`
 (it does **not** start a parallel reconnect loop — twurple already reconnects).
 `onSubscriptionCreateFailure` triggers `recoverUser` for the affected channel.
+
+Messages that Twitch refuses after they are sent are logged as warnings:
+`Twitch rejected a chat message` (with the reason) and `Twitch rate limited a chat message`.
 
 ## HTTP endpoints
 

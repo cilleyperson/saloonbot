@@ -2,7 +2,7 @@
 
 A feature-rich, multi-channel Twitch chatbot built with Node.js and the [Twurple](https://twurple.js.org/) library. Features a secure web-based admin interface with authentication, custom commands, counters, predefined fun commands, and real-time event handling.
 
-![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg)
 ![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
 ![Twitch](https://img.shields.io/badge/Twitch-API-9146FF?logo=twitch&logoColor=white)
@@ -32,10 +32,10 @@ A feature-rich, multi-channel Twitch chatbot built with Node.js and the [Twurple
 
 ### Core Features
 - **Multi-Channel Support** - Connect to and manage multiple Twitch channels simultaneously
-- **Custom Commands** - Create `!command` triggers with customizable responses, cooldowns, permission levels, emoji prefixes, and multiple response options
+- **Custom Commands** - Create `!command` triggers with customizable responses, per-chat cooldowns, permission levels, emoji prefixes, and multiple response options
 - **Counter Commands** - Track counts with `word++` syntax (e.g., `death++` for death counters) with optional emoji prefixes
 - **Chat Memberships** - Join other channels' chats and enable commands across multiple chats
-- **Automatic Token Refresh** - OAuth tokens are automatically refreshed to keep the bot connected
+- **Self-Healing Connection** - Tokens are refreshed before they expire, and dropped chats are rejoined
 
 ### Security Features
 - **Admin Authentication** - Secure login with bcrypt password hashing and account lockout
@@ -46,18 +46,34 @@ A feature-rich, multi-channel Twitch chatbot built with Node.js and the [Twurple
 - **Rate Limiting** - Protection against brute force and DoS attacks
 - **Session Security** - Secure cookie configuration with httpOnly and sameSite
 
-### Predefined Commands (11 Commands)
+### Predefined Commands (12 Commands)
 - **Random Advice** (`!advice`) - Get inspirational quotes with author attribution
 - **Magic 8 Ball** (`!ball`) - Get random fortune-telling responses
 - **Bot Commands** (`!botcommands`) - List all enabled commands for the current chat
 - **Dad Jokes** (`!dadjoke`) - Get random dad jokes from icanhazdadjoke.com
 - **Dictionary** (`!define`) - Look up word definitions via API with custom overrides
 - **Daily Horoscope** (`!horoscope`) - Get daily horoscope readings for any zodiac sign
+- **Personality** (`!personality`) - Show or change the chat's theme (moderators only)
 - **Random Fact** (`!randomfact`) - Get random useless but interesting facts
 - **Rock Paper Scissors** (`!rps`) - Play against the bot with persistent statistics
 - **RPS Stats** (`!rpsstats`) - View your Rock Paper Scissors statistics
 - **Trivia** (`!trivia`) - Answer trivia questions with a 30-second timer
 - **Trivia Stats** (`!triviastats`) - View your trivia statistics and streak
+
+### Saloon RPG (`!saloon`)
+- **Chat Game** - Chatters earn XP by talking, pick a class, train skills, duel and pull off group heists
+- **Works in Joined Chats** - Needs only chat, so the streamer does not have to connect their Twitch account
+- **Opt-In** - Off in every chat until an admin records that the streamer has agreed
+- **Quiet** - The bot speaks only in reply to a chatter, within message limits
+
+See the [Saloon RPG guide](docs/saloon-rpg.md) for setup, rules and limits.
+
+### Personality Packs
+- **Themed Messages** - Give the bot a voice, such as the included Cowboy Saloon pack
+- **Per-Chat Themes** - Each chat has its own theme, which its moderators can change with `!personality`
+- **Pack Editor** - Create, preview, duplicate, import and export packs
+
+See the [personality pack guide](docs/personality-packs.md).
 
 ### Object Detection (Experimental)
 - **YOLO-Powered Detection** - Real-time object detection on live Twitch streams
@@ -80,7 +96,7 @@ A feature-rich, multi-channel Twitch chatbot built with Node.js and the [Twurple
 
 Before you begin, ensure you have the following:
 
-- **Node.js 20.0.0 or higher** - [Download Node.js](https://nodejs.org/)
+- **Node.js 24 or higher** - [Download Node.js](https://nodejs.org/)
 - **Twitch Developer Application** - [Create one here](https://dev.twitch.tv/console/apps)
 - **Git** (optional) - For cloning the repository
 
@@ -101,8 +117,8 @@ Before you begin, ensure you have the following:
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/twitch-saloonbot.git
-cd twitch-saloonbot
+git clone https://github.com/cilleyperson/saloonbot.git
+cd saloonbot
 
 # Install dependencies
 npm install
@@ -127,8 +143,8 @@ Then open `http://localhost:3000` in your browser, log in with your admin creden
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/twitch-saloonbot.git
-cd twitch-saloonbot
+git clone https://github.com/cilleyperson/saloonbot.git
+cd saloonbot
 ```
 
 ### 2. Install Dependencies
@@ -257,7 +273,7 @@ Saloon Bot includes comprehensive security features to protect your deployment.
 ### Admin Authentication
 
 - Password-based login with bcrypt hashing (cost factor 12)
-- Account lockout after 5 failed login attempts (15-minute duration)
+- Account lockout after 5 failed passwords or 2FA codes (15-minute duration)
 - Session-based authentication with secure cookies
 - Automatic session regeneration after login
 
@@ -304,8 +320,9 @@ The following security headers are set via Helmet:
 
 ### Rate Limiting
 
-- Global: 100 requests per 15 minutes
-- Authentication routes: 10 requests per 15 minutes
+- All pages: 100 requests per 15 minutes
+- Login and 2FA submissions: 10 per 15 minutes
+- Twitch authorization routes: 10 requests per 15 minutes, admin login required
 
 ### CSRF Protection
 
@@ -343,9 +360,9 @@ npm run test:coverage
 #### 1. Prepare the Environment
 
 ```bash
-git clone https://github.com/yourusername/twitch-saloonbot.git
-cd twitch-saloonbot
-npm ci --only=production
+git clone https://github.com/cilleyperson/saloonbot.git
+cd saloonbot
+npm ci --omit=dev
 
 # Configure environment
 cp .env.example .env
@@ -382,6 +399,18 @@ pm2 save
 pm2 startup
 ```
 
+**Updating a PM2 install:**
+```bash
+pm2 stop saloon-bot
+cp data/bot.db data/bot-backup-$(date +%Y%m%d).db
+git pull
+npm ci --omit=dev
+pm2 restart saloon-bot
+```
+
+Stop the bot before copying `data/bot.db`: a copy made while it runs can miss recent changes.
+Database migrations run at the next start.
+
 **With systemd:**
 
 Create `/etc/systemd/system/saloon-bot.service`:
@@ -394,7 +423,7 @@ After=network.target
 [Service]
 Type=simple
 User=botuser
-WorkingDirectory=/path/to/twitch-saloonbot
+WorkingDirectory=/path/to/saloonbot
 ExecStart=/usr/bin/node index.js
 Restart=on-failure
 RestartSec=10
@@ -415,7 +444,7 @@ sudo systemctl start saloon-bot
 #### Quick Start with Docker
 
 ```bash
-cd twitch-saloonbot
+cd saloonbot
 
 # Copy and configure environment
 cp .env.example .env
@@ -491,8 +520,10 @@ Access the admin interface at `http://localhost:3000` (or `https://localhost:344
 | **Channels** | Manage connected channels, view status |
 | **Commands** | Create and manage custom `!commands` with bulk import |
 | **Counters** | Create and manage `word++` counters |
-| **Predefined Commands** | Enable/configure built-in commands (11 commands) |
+| **Predefined Commands** | Enable/configure built-in commands (12 commands) |
 | **Chat Memberships** | Join additional chats for cross-channel commands |
+| **Saloon RPG** | Record agreement, turn the game on or off, set limits and themes, manage players |
+| **Personality** | Create and edit personality packs |
 | **Object Detection** | Monitor YOLO detection status and view detection logs |
 | **Account Security** | Two-factor authentication and backup codes |
 
@@ -515,6 +546,8 @@ Create your own commands through the admin interface:
 - `{args}` - All arguments after the command
 - `{arg1}`, `{arg2}`, `{arg3}` - Individual arguments
 
+Cooldowns apply per chat: using a command in one chat does not block it in another.
+
 ### Counter Commands
 
 Track things with increment syntax:
@@ -528,17 +561,22 @@ Track things with increment syntax:
 
 | Command | Description |
 |---------|-------------|
-| `!advice` | Random life advice |
+| `!advice` | Random quote with its author |
 | `!ball [question]` | Magic 8 Ball responses |
 | `!botcommands` | List enabled commands |
 | `!dadjoke` | Random dad jokes |
 | `!define <word>` | Dictionary lookup |
 | `!horoscope <sign>` | Daily horoscope reading |
+| `!personality [name\|off]` | Show or change this chat's theme (moderators only) |
 | `!randomfact` | Random useless facts |
 | `!rps <choice>` | Rock Paper Scissors |
 | `!rpsstats` | Your RPS statistics |
 | `!trivia` | Start a trivia question |
 | `!triviastats` | Your trivia statistics |
+
+### Saloon RPG
+
+Played with `!saloon` in chats where the game is on. See [all commands](docs/saloon-rpg.md#commands).
 
 ---
 
@@ -588,7 +626,8 @@ The YOLO model can detect 80 common object classes including:
 ### Notes
 
 - Detection only runs when the stream is live
-- Frames are captured at configurable intervals (default: every few seconds)
+- Frames are captured every second by default (0.5 to 10 seconds)
+- The Docker image does not include FFmpeg or Streamlink, so detection does not work there without adding them
 - Detection logs are stored per-channel and can be cleared
 
 ---
@@ -596,20 +635,20 @@ The YOLO model can detect 80 common object classes including:
 ## Project Structure
 
 ```
-twitch-saloonbot/
+saloonbot/
 ├── index.js                 # Application entry point
 ├── package.json             # Dependencies and scripts
 ├── .env.example             # Environment template
 ├── CLAUDE.md                # AI assistant context
 ├── README.md                # This file
-├── LICENSE.md               # GPL-3.0 license
+├── LICENSE                  # GPL-3.0 license
 │
 ├── docker/                  # Docker configuration
 │   ├── Dockerfile
 │   ├── docker-compose.yml
 │   └── docker-compose.dev.yml
 │
-├── migrations/              # Database migrations (11 total)
+├── migrations/              # Database migrations (13 total)
 │   ├── 001_initial_schema.sql
 │   ├── 002_chat_scope.sql
 │   ├── 003_predefined_commands.sql
@@ -620,7 +659,9 @@ twitch-saloonbot/
 │   ├── 008_two_factor_auth.sql
 │   ├── 009_horoscope_cache.sql
 │   ├── 010_object_detection.sql
-│   └── 011_auth_twitch_id.sql
+│   ├── 011_auth_twitch_id.sql
+│   ├── 012_personality_packs.sql
+│   └── 013_saloon_rpg.sql
 │
 ├── tests/                   # Jest test suite
 │   ├── setup.js
@@ -635,7 +676,9 @@ twitch-saloonbot/
 │   └── migrate-auth-twitch-ids.js # Backfill auth Twitch IDs
 │
 ├── public/                  # Static web assets
-│   └── css/style.css
+│   ├── css/style.css
+│   ├── images/              # Logo and icons
+│   └── js/                  # Theme, navigation, toasts
 │
 ├── src/
 │   ├── bot/                 # Bot core functionality
@@ -643,7 +686,15 @@ twitch-saloonbot/
 │   │   ├── auth-manager.js  # Multi-user OAuth handling
 │   │   ├── channel-manager.js
 │   │   ├── event-handler.js
+│   │   ├── personality-chat-client.js # Applies themes to messages
 │   │   └── handlers/        # Event handlers
+│   │
+│   ├── game/                # Saloon RPG
+│   │   ├── index.js         # Game class
+│   │   ├── rules.js         # XP, levels, classes, odds
+│   │   └── message-budget.js # Message limits
+│   │
+│   ├── constants/           # YOLO class names
 │   │
 │   ├── config/              # Configuration
 │   │   └── index.js
@@ -651,7 +702,7 @@ twitch-saloonbot/
 │   ├── database/            # Data layer
 │   │   ├── index.js         # SQLite connection
 │   │   ├── schema.js        # Table definitions
-│   │   └── repositories/    # Data access (15 repos)
+│   │   └── repositories/    # Data access (17 repos)
 │   │
 │   ├── services/            # API and detection services
 │   │   ├── advice-api.js         # Advice API integration
@@ -667,17 +718,19 @@ twitch-saloonbot/
 │   │   └── detection-orchestrator.js # Detection coordination
 │   │
 │   ├── utils/               # Utilities
+│   │   ├── alert.js         # Discord operator alerts
 │   │   ├── api-client.js    # External API wrapper
 │   │   ├── crypto.js        # Token encryption
 │   │   ├── logger.js        # Winston logger
 │   │   ├── message-splitter.js
-│   │   └── template.js
+│   │   ├── template.js
+│   │   └── totp.js          # Two-factor codes
 │   │
 │   └── web/                 # Web interface
 │       ├── index.js         # Express app
 │       ├── middleware/      # Express middleware
 │       │   └── auth.js      # Authentication
-│       ├── routes/          # HTTP routes (10 route files)
+│       ├── routes/          # HTTP routes (12 route files)
 │       │   ├── auth.js      # OAuth routes
 │       │   ├── login.js     # Login/logout
 │       │   ├── object-detection.js # Detection dashboard
@@ -690,7 +743,10 @@ twitch-saloonbot/
 │   └── yolov8n.onnx         # Downloaded via script
 │
 └── docs/                    # Documentation
-    └── sec-review-1/        # Security review docs
+    ├── saloon-rpg.md        # Saloon RPG guide
+    ├── personality-packs.md # Personality pack guide
+    ├── reliability/         # Operations and CI docs
+    └── ...                  # Historical plans and reviews
 ```
 
 ---
@@ -713,6 +769,7 @@ twitch-saloonbot/
 - Check if the command is enabled in the admin interface
 - Verify the chat scope settings
 - Check cooldown settings
+- For `!saloon`, see the [Saloon RPG troubleshooting table](docs/saloon-rpg.md#troubleshooting)
 
 **Token encryption errors**
 - Ensure `TOKEN_ENCRYPTION_KEY` is set (64 hex characters)
@@ -721,7 +778,7 @@ twitch-saloonbot/
 **Two-factor authentication issues**
 - Ensure your device clock is synchronized (TOTP is time-based)
 - Use backup codes if you've lost access to your authenticator
-- Backup codes are single-use and cannot be regenerated without disabling 2FA
+- Backup codes are single-use. Generate new ones under **Security** with your password and a current code
 
 **Object detection not working**
 - Ensure Streamlink is installed (`pip install streamlink`)
@@ -753,6 +810,14 @@ journalctl -u saloon-bot -f
 In-depth docs live in [`docs/`](docs/), organized by the
 [Diataxis](https://diataxis.fr/) framework (reference / explanation / how-to).
 
+**Features:**
+
+| Doc | What it covers |
+|-----|----------------|
+| [Saloon RPG](docs/saloon-rpg.md) | Setup, commands, XP and odds, message limits, stored data |
+| [Personality packs](docs/personality-packs.md) | Per-chat themes, the pack editor, message types and variables |
+| [Docker setup](docker/README.md) | Containers, helper scripts, backup and restore |
+
 **Reliability & operations** ([`docs/reliability/`](docs/reliability/)):
 
 | Doc | Type | What it covers |
@@ -764,6 +829,10 @@ In-depth docs live in [`docs/`](docs/), organized by the
 | [Why the CI gate exists](docs/reliability/explanation-ci-security-pipeline.md) | Explanation | The 24-vuln pileup, gate scoping, glibc base, auto-merge safety |
 | [Contribute through the CI gate](docs/reliability/howto-contribute-through-ci.md) | How-to | Branch, reproduce the gate locally, merge, Dependabot auto-merge flow |
 
+**Historical records:** `docs/feature-plan-1/`, `docs/feature-plan-obj-dect/`, `docs/bug-twitch-api-errors/`
+and `docs/sec-review-1/` are plans and reviews from the time they were written. They do not
+describe the current code, and some planned features were never built.
+
 ---
 
 ## Contributing
@@ -773,7 +842,7 @@ Contributions are welcome! Please follow these steps:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Test your changes
+4. Run `npm test`
 5. Commit (`git commit -m "Add amazing feature"`)
 6. Push (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
@@ -789,7 +858,7 @@ Contributions are welcome! Please follow these steps:
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 (GPL-3.0) - see the [LICENSE.md](LICENSE.md) file for details.
+This project is licensed under the GNU General Public License v3.0 (GPL-3.0) - see the [LICENSE](LICENSE) file for details.
 
 ---
 
@@ -799,7 +868,7 @@ This project is licensed under the GNU General Public License v3.0 (GPL-3.0) - s
 - [FreeDictionaryAPI.com](https://freedictionaryapi.com/) - Dictionary definitions, sourced from [Wiktionary](https://en.wiktionary.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 - [Datamuse API](https://www.datamuse.com/api/) - Backup dictionary definitions
 - [icanhazdadjoke](https://icanhazdadjoke.com/) - Dad jokes API
-- [Advice Slip](https://adviceslip.com/) - Life advice API
+- [ZenQuotes](https://zenquotes.io/) - Quotes for `!advice`
 - [Random Useless Facts](https://uselessfacts.jsph.pl/) - Random facts API
 - [Open Trivia Database](https://opentdb.com/) - Trivia questions API
 - [Horoscope.com](https://www.horoscope.com/) - Daily horoscope readings

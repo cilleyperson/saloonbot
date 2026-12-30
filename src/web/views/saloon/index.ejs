@@ -1,0 +1,52 @@
+<%- include('../layout', { body: `
+<div class="page">
+  ${(function() {
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const status = (game) => !game || !game.agreed_at
+      ? '<span class="badge badge-secondary">needs agreement</span>'
+      : game.is_enabled
+        ? '<span class="badge badge-success">on</span>'
+        : '<span class="badge badge-error">off</span>';
+
+    return `
+  <div class="page-header">
+    <div class="page-header-content">
+      <a href="/channels/${channel.id}" class="back-link">&larr; Back to Channel</a>
+      <h1 class="page-title">Saloon RPG</h1>
+      <p class="page-subtitle">${escapeHtml(channel.display_name || channel.twitch_username)}</p>
+    </div>
+  </div>
+
+  <div class="page-content">
+    <div class="card mb-6">
+      <div class="card-body">
+        <p class="text-secondary">Chatters earn XP by talking, pick a class, train skills, duel and pull off heists with <code>!saloon</code>. It works from chat alone, so streamers do not need to connect their Twitch account. Each chat keeps its own progress, and the game stays off until you confirm that the streamer has agreed.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr><th>Chat</th><th>Game</th><th>Players</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${chats.map(chat => `
+            <tr>
+              <td><strong>${escapeHtml(chat.name)}</strong></td>
+              <td>${status(chat.game)}</td>
+              <td>${chat.players}</td>
+              <td><a href="/channels/${channel.id}/saloon/${encodeURIComponent(chat.name)}" class="btn btn-sm btn-secondary">Manage</a></td>
+            </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+    `;
+  })()}
+</div>
+`, activePage: 'saloon', channel: channel }) %>
