@@ -35,8 +35,13 @@
             };
             const packName = escapeHtml(pack.name);
             const packDesc = escapeHtml(pack.description);
-            const isActive = pack.active_channel_count > 0;
-            const statusText = isActive ? 'Active on ' + pack.active_channel_count + ' channel' + (pack.active_channel_count > 1 ? 's' : '') : 'Inactive';
+            const plural = (count, noun) => count + ' ' + noun + (count === 1 ? '' : 's');
+            const uses = [
+              pack.active_channel_count > 0 && plural(pack.active_channel_count, 'channel'),
+              pack.active_command_count > 0 && plural(pack.active_command_count, 'command')
+            ].filter(Boolean).join(' and ');
+            const isActive = uses !== '';
+            const statusText = isActive ? 'Active on ' + uses : 'Inactive';
             return '<tr>' +
               '<td>' +
                 '<div class="text-primary font-medium">' + packName + (pack.is_default ? ' <span class="badge badge-info">Default</span>' : '') + '</div>' +
@@ -51,7 +56,7 @@
                   '<button type="submit" class="btn btn-sm btn-secondary">Duplicate</button>' +
                 '</form> ' +
                 '<a href="/personality/' + pack.id + '/export" class="btn btn-sm btn-secondary">Export</a> ' +
-                (!pack.is_default ? '<form action="/personality/' + pack.id + '/delete" method="POST" style="display:inline" onsubmit="return confirm(' + "'Are you sure you want to delete this pack?" + (isActive ? ' It is active on ' + pack.active_channel_count + ' channel(s) which will be deactivated.' : '') + "'" + ')">' +
+                (!pack.is_default ? '<form action="/personality/' + pack.id + '/delete" method="POST" style="display:inline" onsubmit="return confirm(' + "'Are you sure you want to delete this pack?" + (isActive ? ' It is active on ' + uses + ', which will stop using it.' : '') + "'" + ')">' +
                   '<input type="hidden" name="_csrf" value="' + csrfToken + '">' +
                   '<button type="submit" class="btn btn-sm btn-danger">Delete</button>' +
                 '</form>' : '') +

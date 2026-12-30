@@ -4,6 +4,7 @@ const router = express.Router();
 const authManager = require('../../bot/auth-manager');
 const channelRepo = require('../../database/repositories/channel-repo');
 const settingsRepo = require('../../database/repositories/settings-repo');
+const personalityRepo = require('../../database/repositories/personality-repo');
 const botCore = require('../../bot');
 const config = require('../../config');
 const { createChildLogger } = require('../../utils/logger');
@@ -128,6 +129,7 @@ async function handleChannelCallback(req, res, code) {
 
     if (channel) {
       // Update existing channel
+      personalityRepo.renameMutedChat(channel.twitch_username, userInfo.login);
       channelRepo.update(channel.id, {
         twitch_username: userInfo.login,
         display_name: userInfo.display_name,

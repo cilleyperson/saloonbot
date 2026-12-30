@@ -172,7 +172,7 @@ saloonbot/
 │           ├── predefined-commands/
 │           └── saloon/        # Saloon RPG pages
 │
-├── migrations/                # Database migrations (13 migrations)
+├── migrations/                # Database migrations (14 migrations)
 │   ├── 001_initial_schema.sql
 │   ├── 002_chat_scope.sql
 │   ├── 003_predefined_commands.sql
@@ -185,7 +185,8 @@ saloonbot/
 │   ├── 010_object_detection.sql # Stream object detection
 │   ├── 011_auth_twitch_id.sql # Twitch user IDs on auth rows
 │   ├── 012_personality_packs.sql # Personality pack schema
-│   └── 013_saloon_rpg.sql     # Saloon RPG and per-chat themes
+│   ├── 013_saloon_rpg.sql     # Saloon RPG and per-chat themes
+│   └── 014_command_themes.sql # Themes per command, muted chats
 │
 ├── docker/                    # Docker configuration
 │   ├── Dockerfile            # Non-root user, security hardened
@@ -283,7 +284,11 @@ Player-facing rules, limits and admin steps are in [docs/saloon-rpg.md](docs/sal
 
 ### Personality Packs
 
-Themes are per chat: use `personalityRepo.getActivePackForChat` / `setActivePackForChat`. Registered channels store their theme in `channel_settings.active_personality_pack_id`; other joined chats use `chat_themes`. Message types and variables are in [docs/personality-packs.md](docs/personality-packs.md).
+Themes are per chat: use `personalityRepo.getActivePackForChat` / `setActivePackForChat`. Registered channels store their theme in `channel_settings.active_personality_pack_id`; other joined chats use `chat_themes`.
+
+A built-in command can override the chat's theme (`command_themes`, per channel), and `muted_chats` turns off all themes in a chat. To send a message, use `resolvePack`, which applies that order; `getActivePackForChat` returns only the stored chat theme. In `PredefinedCommandHandler`, use `sayThemed()` rather than `sayAs()`.
+
+Message types and variables are in [docs/personality-packs.md](docs/personality-packs.md).
 
 ### Command Cooldowns
 
@@ -359,7 +364,7 @@ The application includes comprehensive security features:
 
 ### Database
 
-SQLite database with better-sqlite3. Current schema version: 13
+SQLite database with better-sqlite3. Current schema version: 14
 
 **Core Tables:**
 - `schema_version` - Tracks applied migrations
@@ -396,6 +401,8 @@ SQLite database with better-sqlite3. Current schema version: 13
 - `game_players` - Per-room player progress
 - `game_daily` - Per-room daily activity counts
 - `chat_themes` - Personality pack for joined chats that are not registered channels
+- `command_themes` - Personality pack per channel and built-in command (NULL pack = no theme, no row = chat's theme)
+- `muted_chats` - Chats where `!personality off` turned off every theme
 
 **Object Detection Tables:**
 - `object_detection_configs` - Per-channel detection settings (enabled, frame interval, cooldown)

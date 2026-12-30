@@ -219,6 +219,20 @@ class PredefinedCommandHandler {
   }
 
   /**
+   * Send a message in the command's own theme, or the chat's if it has none
+   * @param {string} name - Command name (without !)
+   * @param {string} chatName - Chat to respond in
+   * @param {string} message - Message without a theme
+   * @param {string} eventType - Personality message type
+   * @param {Object} vars - Template variables
+   */
+  sayThemed(name, chatName, message, eventType, vars) {
+    return this.chatClient.sayAs(chatName, message, eventType, vars, {
+      name, owners: () => this.channelManager.getChannelsForChat(chatName)
+    });
+  }
+
+  /**
    * Handle !advice command (Random Advice)
    * @param {string} chatName - Chat to respond in
    * @param {string} user - User who triggered the command
@@ -228,16 +242,16 @@ class PredefinedCommandHandler {
       const advice = await adviceApi.fetchAdvice();
 
       if (!advice) {
-        await this.chatClient.sayAs(chatName, `💡 @${user}, I'm fresh out of advice right now!`, 'error_response', { original: `@${user}, I'm fresh out of advice right now!` });
+        await this.sayThemed('advice', chatName, `💡 @${user}, I'm fresh out of advice right now!`, 'error_response', { original: `@${user}, I'm fresh out of advice right now!` });
         return;
       }
 
-      await this.chatClient.sayAs(chatName, `💡 ${advice}`, 'advice_intro', { quote: advice, author: '' });
+      await this.sayThemed('advice', chatName, `💡 ${advice}`, 'advice_intro', { quote: advice, author: '' });
       logger.debug(`!advice executed for ${user} in ${chatName}`);
 
     } catch (error) {
       logger.error('Advice API error', { error: error.message });
-      await this.chatClient.sayAs(chatName, `💡 @${user}, the advice service is taking a break. Try again later!`, 'error_response', { original: `@${user}, the advice service is taking a break. Try again later!` });
+      await this.sayThemed('advice', chatName, `💡 @${user}, the advice service is taking a break. Try again later!`, 'error_response', { original: `@${user}, the advice service is taking a break. Try again later!` });
     }
   }
 
@@ -250,11 +264,11 @@ class PredefinedCommandHandler {
     const response = magic8ballRepo.getRandomResponse();
 
     if (!response) {
-      await this.chatClient.sayAs(chatName, `🎱 @${user}, the Magic 8 Ball is unavailable.`, 'error_response', { original: `@${user}, the Magic 8 Ball is unavailable.` });
+      await this.sayThemed('ball', chatName, `🎱 @${user}, the Magic 8 Ball is unavailable.`, 'error_response', { original: `@${user}, the Magic 8 Ball is unavailable.` });
       return;
     }
 
-    await this.chatClient.sayAs(chatName, `🎱 @${user}, the Magic 8 Ball says: ${response.response_text}`, '8ball_response', { response: response.response_text });
+    await this.sayThemed('ball', chatName, `🎱 @${user}, the Magic 8 Ball says: ${response.response_text}`, '8ball_response', { response: response.response_text });
     logger.debug(`!ball executed for ${user} in ${chatName}`);
   }
 
@@ -328,16 +342,16 @@ class PredefinedCommandHandler {
       const joke = await dadjokeApi.fetchDadJoke();
 
       if (!joke) {
-        await this.chatClient.sayAs(chatName, `👨 @${user}, I'm fresh out of dad jokes right now!`, 'error_response', { original: `@${user}, I'm fresh out of dad jokes right now!` });
+        await this.sayThemed('dadjoke', chatName, `👨 @${user}, I'm fresh out of dad jokes right now!`, 'error_response', { original: `@${user}, I'm fresh out of dad jokes right now!` });
         return;
       }
 
-      await this.chatClient.sayAs(chatName, `👨 ${joke}`, 'dadjoke_intro', { joke });
+      await this.sayThemed('dadjoke', chatName, `👨 ${joke}`, 'dadjoke_intro', { joke });
       logger.debug(`!dadjoke executed for ${user} in ${chatName}`);
 
     } catch (error) {
       logger.error('Dad joke API error', { error: error.message });
-      await this.chatClient.sayAs(chatName, `👨 @${user}, the dad joke service is taking a nap. Try again later!`, 'error_response', { original: `@${user}, the dad joke service is taking a nap. Try again later!` });
+      await this.sayThemed('dadjoke', chatName, `👨 @${user}, the dad joke service is taking a nap. Try again later!`, 'error_response', { original: `@${user}, the dad joke service is taking a nap. Try again later!` });
     }
   }
 
@@ -376,7 +390,7 @@ class PredefinedCommandHandler {
         definition: customDef.definition
       }, true);
 
-      await this.chatClient.sayAs(chatName, message, 'define_response', { word: customDef.word, definition: customDef.definition });
+      await this.sayThemed('define', chatName, message, 'define_response', { word: customDef.word, definition: customDef.definition });
       logger.debug(`!define executed for ${user} in ${chatName} (custom: ${word})`);
       return;
     }
@@ -391,12 +405,12 @@ class PredefinedCommandHandler {
       }
 
       const message = dictionaryApi.formatDefinition(definition);
-      await this.chatClient.sayAs(chatName, message, 'define_response', { word: definition.word, definition: definition.definition });
+      await this.sayThemed('define', chatName, message, 'define_response', { word: definition.word, definition: definition.definition });
       logger.debug(`!define executed for ${user} in ${chatName} (API: ${word})`);
 
     } catch (error) {
       logger.error(`Dictionary API error for word: ${word}`, { error: error.message });
-      await this.chatClient.sayAs(chatName, `📖 @${user}, the dictionary service is currently unavailable.`, 'error_response', { original: `@${user}, the dictionary service is currently unavailable.` });
+      await this.sayThemed('define', chatName, `📖 @${user}, the dictionary service is currently unavailable.`, 'error_response', { original: `@${user}, the dictionary service is currently unavailable.` });
     }
   }
 
@@ -427,13 +441,13 @@ class PredefinedCommandHandler {
 
       // Format and send the response
       const response = horoscopeApi.formatResponse(result.sign, result.text, result.emoji);
-      await this.chatClient.sayAs(chatName, response, 'horoscope_intro', { sign: result.sign, horoscope: result.text });
+      await this.sayThemed('horoscope', chatName, response, 'horoscope_intro', { sign: result.sign, horoscope: result.text });
 
       logger.debug(`!horoscope executed for ${user} in ${chatName} (sign: ${result.sign}, cached: ${result.fromCache})`);
 
     } catch (error) {
       logger.error('Horoscope error', { error: error.message, user, chatName });
-      await this.chatClient.sayAs(chatName, `🔮 @${user}, the horoscope service is temporarily unavailable. Please try again later.`, 'error_response', { original: `@${user}, the horoscope service is temporarily unavailable.` });
+      await this.sayThemed('horoscope', chatName, `🔮 @${user}, the horoscope service is temporarily unavailable. Please try again later.`, 'error_response', { original: `@${user}, the horoscope service is temporarily unavailable.` });
     }
   }
 
@@ -447,16 +461,16 @@ class PredefinedCommandHandler {
       const fact = await randomfactApi.fetchRandomFact();
 
       if (!fact) {
-        await this.chatClient.sayAs(chatName, `🧠 @${user}, I couldn't find a fact right now!`, 'error_response', { original: `@${user}, I couldn't find a fact right now!` });
+        await this.sayThemed('randomfact', chatName, `🧠 @${user}, I couldn't find a fact right now!`, 'error_response', { original: `@${user}, I couldn't find a fact right now!` });
         return;
       }
 
-      await this.chatClient.sayAs(chatName, `🧠 ${fact}`, 'fact_intro', { fact });
+      await this.sayThemed('randomfact', chatName, `🧠 ${fact}`, 'fact_intro', { fact });
       logger.debug(`!randomfact executed for ${user} in ${chatName}`);
 
     } catch (error) {
       logger.error('Random fact API error', { error: error.message });
-      await this.chatClient.sayAs(chatName, `🧠 @${user}, the fact service is taking a break. Try again later!`, 'error_response', { original: `@${user}, the fact service is taking a break. Try again later!` });
+      await this.sayThemed('randomfact', chatName, `🧠 @${user}, the fact service is taking a break. Try again later!`, 'error_response', { original: `@${user}, the fact service is taking a break. Try again later!` });
     }
   }
 
@@ -517,7 +531,7 @@ class PredefinedCommandHandler {
       message = `🎮 ${userEmoji} vs ${botEmoji} - I win! Better luck next time, @${user}. ${statsText}`;
     }
 
-    await this.chatClient.sayAs(chatName, message, 'rps_result', {
+    await this.sayThemed('rps', chatName, message, 'rps_result', {
       user,
       user_choice: userChoice,
       bot_choice: botChoice,
@@ -593,7 +607,7 @@ class PredefinedCommandHandler {
 
       // Send all messages first, then set state
       // This prevents race conditions with answer checking during delays
-      await this.chatClient.sayAs(chatName, `🎯 TRIVIA TIME! ${questionData.question}`, 'trivia_question', {
+      await this.sayThemed('trivia', chatName, `🎯 TRIVIA TIME! ${questionData.question}`, 'trivia_question', {
         category: questionData.category || 'General',
         difficulty: questionData.difficulty || 'Medium',
         question: questionData.question
@@ -608,7 +622,7 @@ class PredefinedCommandHandler {
       triviaState.timeout = setTimeout(async () => {
         if (this.activeTrivia.get(chatName) === triviaState) {
           this.activeTrivia.delete(chatName);
-          await this.chatClient.sayAs(chatName, `⏱️ Time's up! The correct answer was ${correctKey}: ${questionData.correctAnswer}`, 'trivia_timeout', { answer: questionData.correctAnswer });
+          await this.sayThemed('trivia', chatName, `⏱️ Time's up! The correct answer was ${correctKey}: ${questionData.correctAnswer}`, 'trivia_timeout', { answer: questionData.correctAnswer });
           logger.debug(`Trivia timeout in ${chatName}`);
         }
       }, TRIVIA_TIMEOUT_MS);
@@ -674,7 +688,7 @@ class PredefinedCommandHandler {
         logger.error('Failed to record trivia stats', { error: statsError.message });
       }
 
-      await this.chatClient.sayAs(chatName,
+      await this.sayThemed('trivia', chatName,
         `🎉 @${user} got it right! The answer was ${triviaState.correctKey}: ${triviaState.correctAnswer}${statsText}`,
         'trivia_correct', { user, answer: triviaState.correctAnswer, points: statsText ? '1' : '0' }
       );
@@ -730,6 +744,11 @@ class PredefinedCommandHandler {
       return;
     }
 
+    if (args.length === 0 && personalityRepo.isMuted(chatName)) {
+      await this.chatClient.say(chatName, `🎭 Personalities are off in this chat. Use !personality on to restore them, or !personality <name> to switch.`);
+      return;
+    }
+
     if (args.length === 0) {
       // Show current personality
       const currentPackId = personalityRepo.getActivePackForChat(chatName);
@@ -746,11 +765,21 @@ class PredefinedCommandHandler {
 
     const packName = args.join(' ').toLowerCase();
 
-    // Handle "off" to disable
+    // "off" mutes every theme in this chat, command themes included. "on" restores them.
     if (packName === 'off' || packName === 'none' || packName === 'disable') {
-      personalityRepo.setActivePackForChat(chatName, null);
-      await this.chatClient.say(chatName, `🎭 Personality disabled. Bot messages will use default responses.`);
+      personalityRepo.setMuted(chatName, true);
+      await this.chatClient.say(chatName, `🎭 Personality disabled in this chat. Use !personality on to restore it.`);
       logger.info(`Personality disabled for channel ${chatName} by ${user}`);
+      return;
+    }
+
+    if (packName === 'on') {
+      personalityRepo.setMuted(chatName, false);
+      const pack = personalityRepo.getPackById(personalityRepo.getActivePackForChat(chatName));
+      await this.chatClient.say(chatName, pack
+        ? `🎭 Personality restored: ${pack.name}.`
+        : `🎭 Personalities are on. This chat has none of its own, but some commands may. Use !personality <name> to choose one.`);
+      logger.info(`Personality restored for channel ${chatName} by ${user}`);
       return;
     }
 
@@ -765,6 +794,7 @@ class PredefinedCommandHandler {
 
     // Activate the pack
     personalityRepo.setActivePackForChat(chatName, pack.id);
+    personalityRepo.setMuted(chatName, false);
     // Send confirmation through the new personality
     await this.chatClient.sayAs(chatName, `🎭 Switched to ${pack.name} personality!`, 'command_response', {
       user, response: `Switched to ${pack.name} personality!`, command: 'personality'

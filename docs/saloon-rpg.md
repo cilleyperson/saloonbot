@@ -102,13 +102,18 @@ The game stays well below that:
 Replies over a limit are skipped, not queued. A duel or heist starts only if there is also
 room for its result.
 
+## Theme only the game
+
+The channel's **Saloon RPG** page has a theme for `!saloon` alone. It applies in every chat the
+channel connects to and leaves the bot's other messages as they are.
+
 ## Manage a chat
 
 The chat's Saloon RPG page lets you:
 
 - **Turn off** the game for a while, keeping the agreement
 - **Withdraw agreement**
-- Choose the chat's **theme** (see [Personality packs](personality-packs.md))
+- Choose the chat's **theme**, or turn off all themes there (see [Personality packs](personality-packs.md))
 - Change **Game messages per minute**
 - **Reset** a player to level 1 or **Delete** a player's data
 - See the last 14 days with activity (UTC): messages, commands, duels and heists, players who

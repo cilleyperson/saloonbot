@@ -87,7 +87,8 @@ router.get('/:id/settings', (req, res) => {
     channel,
     settings,
     defaults,
-    personalityPacks
+    personalityPacks,
+    themesMuted: personalityRepo.isMuted(channel.twitch_username)
   });
 });
 

@@ -15,7 +15,7 @@ class PersonalityChatClient {
   }
 
   /**
-   * Send a themed message. Looks up the channel's active personality pack,
+   * Send a themed message. Looks up the command's or chat's personality pack,
    * finds a random template for the event type, and formats it with variables.
    * Falls back to the original message if no personality is set or no template exists.
    * Handles message splitting for long themed messages.
@@ -24,9 +24,10 @@ class PersonalityChatClient {
    * @param {string} message - Original message (used as fallback)
    * @param {string} eventType - Event type (e.g., '8ball_response', 'raid_shoutout')
    * @param {Object} vars - Template variables
+   * @param {{name: string, owners: Function}} [command] - See applyPersonality
    */
-  async sayAs(channelName, message, eventType, vars = {}) {
-    const themed = this.applyPersonality(channelName, message, eventType, vars);
+  async sayAs(channelName, message, eventType, vars = {}, command) {
+    const themed = this.applyPersonality(channelName, message, eventType, vars, command);
     const sanitized = sanitizeMessage(themed);
     const parts = splitMessage(sanitized);
     for (let i = 0; i < parts.length; i++) {
@@ -54,11 +55,14 @@ class PersonalityChatClient {
    * @param {string} originalMessage - Fallback message
    * @param {string} eventType - Event type
    * @param {Object} vars - Template variables
+   * @param {{name: string, owners: Function}} [command] - Built-in command that is
+   *   replying, which may have its own theme. owners() returns the channels connected to
+   *   the chat; it is called here so that a failed lookup still sends the original message.
    * @returns {string} Themed message or original
    */
-  applyPersonality(channelName, originalMessage, eventType, vars) {
+  applyPersonality(channelName, originalMessage, eventType, vars, command) {
     try {
-      const packId = personalityRepo.getActivePackForChat(channelName);
+      const packId = personalityRepo.resolvePack(channelName, command?.name, command?.owners());
       if (!packId) return originalMessage;
 
       const template = personalityRepo.getRandomTemplate(packId, eventType);
@@ -66,7 +70,7 @@ class PersonalityChatClient {
 
       return formatTemplate(template, { ...vars, original: originalMessage });
     } catch (error) {
-      logger.error('Failed to apply personality', { channelName, eventType, error: error.message });
+      logger.error('Failed to apply personality', { channelName, eventType, command: command?.name, error: error.message });
       return originalMessage;
     }
   }

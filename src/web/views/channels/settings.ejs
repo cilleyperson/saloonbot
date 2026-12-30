@@ -98,7 +98,8 @@
           <h3 class="card-title">Personality</h3>
         </div>
         <div class="card-body">
-          <p class="text-secondary mb-4">Apply a themed personality to all bot messages in this channel.</p>
+          <p class="text-secondary mb-4">Apply a themed personality to the bot's messages in this channel.</p>
+          ${themesMuted ? `<div class="alert alert-info mb-4">All themes are turned off in this chat. <a href="/channels/${channel.id}/saloon/${encodeURIComponent(channel.twitch_username.toLowerCase())}">Turn them back on</a></div>` : ''}
 
           <div class="form-group">
             <label for="active_personality_pack_id" class="form-label">Active Personality Pack</label>
@@ -109,7 +110,7 @@
                 return '<option value="' + p.id + '" ' + selected + '>' + escapeHtml(p.name) + '</option>';
               }).join('')}
             </select>
-            <p class="form-hint">When set, all bot messages will be themed through this personality pack. <a href="/personality">Manage packs</a></p>
+            <p class="form-hint">Used for every themed message, except from commands that have their own theme. <a href="/personality">Manage packs</a></p>
           </div>
         </div>
       </div>

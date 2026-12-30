@@ -400,7 +400,9 @@ class Game {
       this.countDropped(chat.room_id);
       return false;
     }
-    const themed = this.chatClient.applyPersonality(chatName, text, 'command_response', { response: text, command: 'saloon' });
+    const themed = this.chatClient.applyPersonality(chatName, text, 'saloon_response', { response: text, command: 'saloon' }, {
+      name: 'saloon', owners: () => this.channelManager.getChannelsForChat(chatName)
+    });
     Promise.resolve(this.chatClient.say(chatName, sanitizeMessage(themed, MAX_MESSAGE_LENGTH)))
       .catch((error) => logger.error('Failed to send a game message', { chatName, error: error.message }));
     return true;
