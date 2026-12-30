@@ -70,6 +70,7 @@ See the [Saloon RPG guide](docs/saloon-rpg.md) for setup, rules and limits.
 
 ### Personality Packs
 - **Themed Messages** - Give the bot a voice, such as the included Cowboy Saloon pack
+- **Per-Command Themes** - Theme one built-in command, such as `!saloon`, and leave the others as they are
 - **Per-Chat Themes** - Each chat has its own theme, which its moderators can change with `!personality`
 - **Pack Editor** - Create, preview, duplicate, import and export packs
 
@@ -567,7 +568,7 @@ Track things with increment syntax:
 | `!dadjoke` | Random dad jokes |
 | `!define <word>` | Dictionary lookup |
 | `!horoscope <sign>` | Daily horoscope reading |
-| `!personality [name\|off]` | Show or change this chat's theme (moderators only) |
+| `!personality [name\|on\|off]` | Show or change this chat's theme (moderators only) |
 | `!randomfact` | Random useless facts |
 | `!rps <choice>` | Rock Paper Scissors |
 | `!rpsstats` | Your RPS statistics |
@@ -648,7 +649,7 @@ saloonbot/
 │   ├── docker-compose.yml
 │   └── docker-compose.dev.yml
 │
-├── migrations/              # Database migrations (13 total)
+├── migrations/              # Database migrations (14 total)
 │   ├── 001_initial_schema.sql
 │   ├── 002_chat_scope.sql
 │   ├── 003_predefined_commands.sql
@@ -661,7 +662,8 @@ saloonbot/
 │   ├── 010_object_detection.sql
 │   ├── 011_auth_twitch_id.sql
 │   ├── 012_personality_packs.sql
-│   └── 013_saloon_rpg.sql
+│   ├── 013_saloon_rpg.sql
+│   └── 014_command_themes.sql
 │
 ├── tests/                   # Jest test suite
 │   ├── setup.js

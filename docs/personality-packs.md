@@ -3,8 +3,9 @@
 A personality pack is a theme for the bot's messages: a set of templates for each kind of
 message. The bot picks one of the matching templates at random. **Cowboy Saloon** is included.
 
-Each chat has its own theme. A chat without one gets the bot's normal messages, and so does
-any kind of message that the pack has no template for.
+Each chat has its own theme, and a built-in command can have one that differs from the chat's.
+Without a theme the bot sends its normal messages. It does the same for any kind of message
+that the pack has no template for.
 
 ## Choose a chat's theme
 
@@ -14,8 +15,32 @@ any kind of message that the pack has no template for.
 | Channel **Settings** page | Admin | The channel's own chat |
 | **Saloon RPG** page of a chat | Admin | That chat. The game does not need to be on |
 
-`!personality` alone shows the current theme, and `!personality off` removes it. The command
-must be enabled for that chat under **Predefined**.
+`!personality` alone shows the current theme. The command must be enabled for that chat under
+**Predefined**.
+
+## Choose a command's theme
+
+Set these in the admin site. A command's theme applies in every chat the channel connects to.
+
+| Command | Where |
+|---------|-------|
+| `!saloon` | The channel's **Saloon RPG** page |
+| `!advice` `!ball` `!dadjoke` `!define` `!horoscope` `!randomfact` `!rps` `!trivia` | **Predefined**, then **Configure** |
+
+Choose **Use the chat's theme** (the default), **No theme**, or a pack. For example, to theme only
+`!saloon`, give it Cowboy Saloon and leave the chat without a theme.
+
+If several channels connect to the same chat, the chat's own channel decides, then the channel
+that was added first. Channels that use the chat's theme for that command are skipped.
+
+## Turn themes off in a chat
+
+`!personality off` turns off every theme in that chat, including command themes.
+`!personality on` restores them, and `!personality <name>` restores them with a new chat theme.
+The chat's **Saloon RPG** page has a button that does the same.
+
+Before command themes existed, `!personality off` only removed the chat's theme. Chats that used
+it then are not recorded as off, so turn themes off there before you set a command theme.
 
 ## Manage packs
 
@@ -63,7 +88,8 @@ the message the bot would have sent without a theme.
 | `fact_intro` | `{fact}` |
 | `define_response` | `{word}` `{definition}` |
 | `horoscope_intro` | `{sign}` `{horoscope}` |
-| `command_response` | `{response}`. Custom commands and Saloon RPG replies |
+| `command_response` | `{response}`. Custom commands |
+| `saloon_response` | `{response}`. Saloon RPG replies. A pack without this type uses `command_response` |
 | `detection_alert` | `{object}` `{confidence}` |
 | `error_response` | `{original}` |
 

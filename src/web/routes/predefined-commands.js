@@ -7,6 +7,7 @@ const dictionaryRepo = require('../../database/repositories/dictionary-repo');
 const rpsStatsRepo = require('../../database/repositories/rps-stats-repo');
 const triviaStatsRepo = require('../../database/repositories/trivia-stats-repo');
 const chatMembershipRepo = require('../../database/repositories/chat-membership-repo');
+const personalityRepo = require('../../database/repositories/personality-repo');
 const { createChildLogger } = require('../../utils/logger');
 
 const logger = createChildLogger('predefined-command-routes');
@@ -24,8 +25,15 @@ router.get('/:id/predefined', (req, res) => {
   }
 
   const settings = predefinedSettingsRepo.findByChannel(channelId);
+  const themes = personalityRepo.getCommandThemes(channelId);
+  const themeName = (name) => {
+    if (!personalityRepo.THEMED_COMMANDS.includes(name)) return '-';
+    if (themes[name] === undefined) return 'Chat\'s theme';
+    return themes[name] === null ? 'None' : personalityRepo.getPackById(themes[name]).name;
+  };
   const commandInfos = settings.map(s => ({
     ...s,
+    theme: themeName(s.command_name),
     info: predefinedSettingsRepo.getCommandInfo(s.command_name)
   }));
 
@@ -63,7 +71,9 @@ router.get('/:id/predefined/:name', (req, res) => {
     channel,
     settings,
     commandInfo,
-    chatMemberships
+    chatMemberships,
+    packs: personalityRepo.THEMED_COMMANDS.includes(commandName) ? personalityRepo.getAllPacks() : null,
+    commandTheme: personalityRepo.getCommandThemes(channelId)[commandName]
   });
 });
 
@@ -86,7 +96,7 @@ router.post('/:id/predefined/:name', (req, res) => {
   }
 
   try {
-    const { cooldown_seconds, is_enabled, chat_scope } = req.body;
+    const { cooldown_seconds, is_enabled, chat_scope, theme } = req.body;
     let chatScopes = req.body.chat_scopes || [];
 
     if (!Array.isArray(chatScopes)) {
@@ -99,6 +109,9 @@ router.post('/:id/predefined/:name', (req, res) => {
       return res.redirect(`/channels/${channelId}/predefined/${commandName}`);
     }
 
+    // Check the theme before saving anything. A page opened before themes existed omits it.
+    const packId = theme === undefined ? undefined : personalityRepo.parseCommandTheme(commandName, theme);
+
     const settings = predefinedSettingsRepo.getSettings(channelId, commandName);
 
     predefinedSettingsRepo.update(settings.id, {
@@ -107,6 +120,7 @@ router.post('/:id/predefined/:name', (req, res) => {
       chat_scope: chat_scope || 'all',
       chatScopes: chatScopes
     });
+    if (theme !== undefined) personalityRepo.setCommandTheme(channelId, commandName, packId);
 
     const commandInfo = predefinedSettingsRepo.getCommandInfo(commandName);
     logger.info(`Predefined command ${commandName} updated for ${channel.twitch_username}`);

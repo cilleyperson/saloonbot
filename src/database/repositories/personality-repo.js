@@ -24,12 +24,19 @@ const EVENT_TYPES = [
   'define_response',
   'horoscope_intro',
   'command_response',
+  'saloon_response',
   'detection_alert',
   'error_response'
 ];
 
 /**
- * Default starter templates for new packs (generic passthroughs)
+ * Built-in commands that send themed messages, so they can have their own theme
+ */
+const THEMED_COMMANDS = ['advice', 'ball', 'dadjoke', 'define', 'horoscope', 'randomfact', 'rps', 'saloon', 'trivia'];
+
+/**
+ * Default starter templates for new packs (generic passthroughs).
+ * saloon_response is left out so that !saloon falls back to command_response.
  */
 const STARTER_TEMPLATES = {
   '8ball_response': ['{response}'],
@@ -62,7 +69,8 @@ function getAllPacks() {
     SELECT p.*,
       (SELECT COUNT(*) FROM personality_templates WHERE pack_id = p.id) as template_count,
       (SELECT COUNT(*) FROM channel_settings WHERE active_personality_pack_id = p.id)
-        + (SELECT COUNT(*) FROM chat_themes WHERE pack_id = p.id) as active_channel_count
+        + (SELECT COUNT(*) FROM chat_themes WHERE pack_id = p.id) as active_channel_count,
+      (SELECT COUNT(*) FROM command_themes WHERE pack_id = p.id) as active_command_count
     FROM personality_packs p
     ORDER BY p.is_default DESC, p.name ASC
   `).all();
@@ -230,10 +238,14 @@ function getTemplatesByPack(packId) {
  * @returns {string|null} Template text or null
  */
 function getRandomTemplate(packId, eventType) {
-  const db = getDb();
-  const templates = db.prepare(
+  const query = getDb().prepare(
     'SELECT template_text FROM personality_templates WHERE pack_id = ? AND event_type = ?'
-  ).all(packId, eventType);
+  );
+  let templates = query.all(packId, eventType);
+  // Packs without Saloon RPG templates theme !saloon like a custom command.
+  if (templates.length === 0 && eventType === 'saloon_response') {
+    templates = query.all(packId, 'command_response');
+  }
 
   if (templates.length === 0) return null;
   const idx = Math.floor(Math.random() * templates.length);
@@ -244,12 +256,17 @@ function getRandomTemplate(packId, eventType) {
   if (eventType === 'trivia_question' && !/\{(question|original)\}/.test(template)) {
     return `${template} | {question}`;
   }
+  // Likewise, never hide a game reply.
+  if (eventType === 'saloon_response' && !/\{(response|original)\}/.test(template)) {
+    return `${template} {response}`;
+  }
   return template;
 }
 
 /**
- * Get the active pack ID for a chat. A registered channel uses its own setting;
- * any other chat the bot joined uses its chat_themes row.
+ * Get the pack stored for a chat, even while its themes are muted. A registered
+ * channel uses its own setting; any other chat the bot joined uses its chat_themes
+ * row. To send a message, use resolvePack instead.
  * @param {string} chatName - Chat name (without #)
  * @returns {number|null} Pack ID or null
  */
@@ -280,6 +297,102 @@ function setActivePackForChat(chatName, packId) {
   } else {
     getDb().prepare('DELETE FROM chat_themes WHERE chat_name = ?').run(name);
   }
+}
+
+/**
+ * Whether every theme is turned off in a chat
+ * @param {string} chatName - Chat name (without #)
+ * @returns {boolean}
+ */
+function isMuted(chatName) {
+  return Boolean(getDb().prepare('SELECT 1 FROM muted_chats WHERE chat_name = ?').get(chatName.toLowerCase()));
+}
+
+/**
+ * Turn every theme in a chat off or back on, keeping the stored choices
+ * @param {string} chatName - Chat name (without #)
+ * @param {boolean} muted
+ */
+function setMuted(chatName, muted) {
+  getDb().prepare(muted
+    ? 'INSERT OR IGNORE INTO muted_chats (chat_name) VALUES (?)'
+    : 'DELETE FROM muted_chats WHERE chat_name = ?'
+  ).run(chatName.toLowerCase());
+}
+
+/**
+ * Keep a chat muted after its channel is renamed
+ * @param {string} oldName
+ * @param {string} newName
+ */
+function renameMutedChat(oldName, newName) {
+  getDb().prepare('UPDATE OR REPLACE muted_chats SET chat_name = ? WHERE chat_name = ?')
+    .run(newName.toLowerCase(), oldName.toLowerCase());
+}
+
+/**
+ * Read a command theme choice from a form: '' for the chat's theme, 'none', or a pack ID
+ * @param {string} commandName
+ * @param {string} value
+ * @returns {number|null|undefined} Pack ID, null for no theme, undefined for the chat's theme
+ */
+function parseCommandTheme(commandName, value) {
+  if (!THEMED_COMMANDS.includes(commandName)) throw new Error(`!${commandName} does not use themes`);
+  if (value === '') return undefined;
+  if (value === 'none') return null;
+  const packId = /^\d+$/.test(value) ? Number(value) : 0;
+  if (!getPackById(packId)) throw new Error('Theme not found');
+  return packId;
+}
+
+/**
+ * Get a channel's command themes
+ * @param {number} channelId
+ * @returns {Object} Command name to pack ID, or null for no theme. Other commands use the chat's theme.
+ */
+function getCommandThemes(channelId) {
+  const rows = getDb().prepare('SELECT command_name, pack_id FROM command_themes WHERE channel_id = ?').all(channelId);
+  return Object.fromEntries(rows.map((row) => [row.command_name, row.pack_id]));
+}
+
+/**
+ * Set a channel's theme for one command
+ * @param {number} channelId
+ * @param {string} commandName - One of THEMED_COMMANDS
+ * @param {number|null|undefined} packId - Pack ID, null for no theme, undefined for the chat's theme
+ */
+function setCommandTheme(channelId, commandName, packId) {
+  if (packId === undefined) {
+    getDb().prepare('DELETE FROM command_themes WHERE channel_id = ? AND command_name = ?').run(channelId, commandName);
+    return;
+  }
+  getDb().prepare(`
+    INSERT INTO command_themes (channel_id, command_name, pack_id) VALUES (?, ?, ?)
+    ON CONFLICT(channel_id, command_name) DO UPDATE SET pack_id = excluded.pack_id, updated_at = CURRENT_TIMESTAMP
+  `).run(channelId, commandName, packId);
+}
+
+/**
+ * Get the pack to use for a message: none in a muted chat, else the command's
+ * theme, else the chat's. When several channels share the chat, its own channel
+ * decides first, then the lowest ID, because connection order changes on reconnect.
+ * @param {string} chatName - Chat name (without #)
+ * @param {string} [commandName] - Built-in command that is replying
+ * @param {Array<{channel: Object, isOwnChat: boolean}>} [owners] - Channels connected to the chat
+ * @returns {number|null} Pack ID or null
+ */
+function resolvePack(chatName, commandName, owners = []) {
+  if (isMuted(chatName)) return null;
+  if (commandName) {
+    const ordered = [...owners].sort((a, b) =>
+      Number(Boolean(b.isOwnChat)) - Number(Boolean(a.isOwnChat)) || a.channel.id - b.channel.id);
+    const query = getDb().prepare('SELECT pack_id FROM command_themes WHERE channel_id = ? AND command_name = ?');
+    for (const { channel } of ordered) {
+      const row = query.get(channel.id, commandName);
+      if (row) return row.pack_id;
+    }
+  }
+  return getActivePackForChat(chatName);
 }
 
 /**
@@ -453,6 +566,7 @@ function getPreviewData(packId) {
     'define_response': { word: 'serendipity', definition: 'the occurrence of events by chance in a happy way' },
     'horoscope_intro': { sign: 'Aries', horoscope: 'Today is a great day for new beginnings.' },
     'command_response': { user: 'Viewer1', response: 'Hello from a custom command!', command: 'hello' },
+    'saloon_response': { response: '💰 The heist worked! @Viewer1 got away with +60 XP.' },
     'detection_alert': { object: 'cat', confidence: '0.95', channel: 'testchannel' },
     'error_response': { original: 'Something went wrong, please try again later.' }
   };
@@ -473,6 +587,7 @@ function getPreviewData(packId) {
 
 module.exports = {
   EVENT_TYPES,
+  THEMED_COMMANDS,
   STARTER_TEMPLATES,
   getAllPacks,
   getPackById,
@@ -486,6 +601,13 @@ module.exports = {
   getActivePackForChat,
   setActivePackForChat,
   setActivePackForChannel,
+  isMuted,
+  setMuted,
+  renameMutedChat,
+  parseCommandTheme,
+  getCommandThemes,
+  setCommandTheme,
+  resolvePack,
   saveTemplates,
   addTemplate,
   deleteTemplate,

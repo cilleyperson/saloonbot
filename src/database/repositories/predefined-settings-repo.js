@@ -274,7 +274,7 @@ function getCommandInfo(commandName) {
     personality: {
       name: 'personality',
       displayName: 'Personality',
-      trigger: '!personality <name|off>',
+      trigger: '!personality <name|on|off>',
       description: 'Switch the bot personality pack (moderator only)',
       emoji: '🎭'
     },

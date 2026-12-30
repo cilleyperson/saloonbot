@@ -26,6 +26,25 @@
       </div>
     </div>
 
+    <div class="card mb-6">
+      <div class="card-header"><h3 class="card-title">Theme for !saloon</h3></div>
+      <div class="card-body">
+        <form action="/channels/${channel.id}/saloon/command-theme" method="POST">
+          <input type="hidden" name="_csrf" value="${csrfToken}">
+          <div class="form-group">
+            <label for="theme" class="form-label">Theme</label>
+            <select name="theme" id="theme" class="form-input">
+              <option value="" ${commandTheme === undefined ? 'selected' : ''}>Use the chat's theme</option>
+              <option value="none" ${commandTheme === null ? 'selected' : ''}>No theme</option>
+              ${packs.map(p => `<option value="${p.id}" ${p.id === commandTheme ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+            <span class="form-hint">Applies to <code>!saloon</code> in every chat this channel connects to, except chats where themes are turned off.</span>
+          </div>
+          <button type="submit" class="btn btn-secondary">Save theme</button>
+        </form>
+      </div>
+    </div>
+
     <div class="card">
       <div class="table-container">
         <table class="table">

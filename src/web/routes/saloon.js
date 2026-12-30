@@ -27,6 +27,15 @@ router.use('/:id/saloon', (req, res, next) => {
   next();
 });
 
+/** !saloon's theme in every chat. Must come before the chat routes, which would read it as a chat name. */
+router.post('/:id/saloon/command-theme', (req, res, next) => {
+  req.chatUrl = `/channels/${req.channel.id}/saloon`;
+  next();
+}, action('Theme for !saloon updated.', (req) => {
+  const packId = personalityRepo.parseCommandTheme('saloon', req.body.theme);
+  personalityRepo.setCommandTheme(req.channel.id, 'saloon', packId);
+}));
+
 /** Load the chat, only if this channel is connected to it. */
 router.use('/:id/saloon/:chat', (req, res, next) => {
   const chatName = req.params.chat.toLowerCase();
@@ -70,7 +79,9 @@ router.get('/:id/saloon', (req, res) => {
     chats: chatsFor(channel).map((name) => {
       const game = gameRepo.getChatByName(name);
       return { name, game, players: game ? gameRepo.countPlayers(game.room_id) : 0 };
-    })
+    }),
+    packs: personalityRepo.getAllPacks(),
+    commandTheme: personalityRepo.getCommandThemes(channel.id).saloon
   });
 });
 
@@ -84,6 +95,7 @@ router.get('/:id/saloon/:chat', (req, res) => {
     commandClash: Boolean(commandRepo.findByName(channel.id, 'saloon')),
     packs: personalityRepo.getAllPacks(),
     activePackId: personalityRepo.getActivePackForChat(chatName),
+    themesMuted: personalityRepo.isMuted(chatName),
     maxBudget: gameRepo.MAX_BUDGET,
     minBudget: gameRepo.MIN_BUDGET,
     playerCount: game ? gameRepo.countPlayers(game.room_id) : 0,
@@ -133,6 +145,11 @@ router.post('/:id/saloon/:chat/theme', action('Theme updated.', (req) => {
   const packId = req.body.pack_id ? parseInt(req.body.pack_id, 10) : null;
   if (packId !== null && !personalityRepo.getPackById(packId)) throw new Error('Theme not found');
   personalityRepo.setActivePackForChat(req.chatName, packId);
+}));
+
+router.post('/:id/saloon/:chat/mute-themes', action('Themes updated.', (req) => {
+  if (!['yes', 'no'].includes(req.body.muted)) throw new Error('Choose whether to turn themes off');
+  personalityRepo.setMuted(req.chatName, req.body.muted === 'yes');
 }));
 
 router.post('/:id/saloon/:chat/players/:userId/reset', gameAction('Player reset.', (req) => {

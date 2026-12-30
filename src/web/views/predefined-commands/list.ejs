@@ -24,7 +24,7 @@
   <div class="page-content">
     <div class="alert alert-info mb-6">
       Predefined commands are built-in bot features that you can enable or disable per channel.
-      Each command can be configured with cooldowns and chat scopes.
+      Each command can be configured with cooldowns, chat scopes and a theme.
     </div>
 
     <div class="card">
@@ -36,6 +36,7 @@
               <th>Description</th>
               <th>Status</th>
               <th>Cooldown</th>
+              <th>Theme</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -58,6 +59,7 @@
                 </span>
               </td>
               <td>${cmd.cooldown_seconds}s</td>
+              <td>${escapeHtml(cmd.theme)}</td>
               <td>
                 <div class="btn-group">
                   <a href="/channels/${channel.id}/predefined/${cmdName}" class="btn btn-sm">Configure</a>

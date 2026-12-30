@@ -19,7 +19,7 @@ Saloon Bot is a robust Node.js application that integrates with the Twitch API (
 - **AuthManager:** Centralized multi-user `RefreshingAuthProvider`. All Twitch clients (API, Chat, EventSub) MUST share this provider.
 - **BotCore:** Singleton managing the lifecycle of all bot components.
 - **Repository Pattern:** Database operations are abstracted into repositories (`src/database/repositories/`).
-- **Personality:** `PersonalityChatClient` wraps the chat client. Use `sayAs()` for themed messages and `say()` for plain ones. Themes are per chat.
+- **Personality:** `PersonalityChatClient` wraps the chat client. Use `sayAs()` for themed messages and `say()` for plain ones. Themes are per chat, and a built-in command can override them: pass the command to `sayAs()`.
 - **Saloon RPG:** `Game` (`src/game/`) sees each message before the command handlers. It must work from chat alone, without channel authorization. See `docs/saloon-rpg.md`.
 - **Detection Pipeline:** FFmpeg/Streamlink captures frames → YOLOv8 analyzes → Chat triggers based on rules.
 
