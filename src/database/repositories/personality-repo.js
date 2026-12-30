@@ -348,11 +348,11 @@ function parseCommandTheme(commandName, value) {
 /**
  * Get a channel's command themes
  * @param {number} channelId
- * @returns {Object} Command name to pack ID, or null for no theme. Other commands use the chat's theme.
+ * @returns {Map<string, number|null>} Command name to pack ID, or null for no theme. Other commands use the chat's theme.
  */
 function getCommandThemes(channelId) {
   const rows = getDb().prepare('SELECT command_name, pack_id FROM command_themes WHERE channel_id = ?').all(channelId);
-  return Object.fromEntries(rows.map((row) => [row.command_name, row.pack_id]));
+  return new Map(rows.map((row) => [row.command_name, row.pack_id]));
 }
 
 /**

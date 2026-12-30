@@ -127,7 +127,7 @@ it('cannot be turned back on after the agreement is withdrawn', async () => {
 
 describe('command themes', () => {
   const channelId = () => Number(base.split('/')[2]);
-  const themes = () => personalityRepo.getCommandThemes(channelId());
+  const themes = () => Object.fromEntries(personalityRepo.getCommandThemes(channelId()));
 
   it('saves, clears and rejects a theme for !saloon', async () => {
     const res = await post(`${base}/command-theme`, { theme: '1' });

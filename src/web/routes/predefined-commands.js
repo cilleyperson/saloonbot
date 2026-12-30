@@ -28,8 +28,9 @@ router.get('/:id/predefined', (req, res) => {
   const themes = personalityRepo.getCommandThemes(channelId);
   const themeName = (name) => {
     if (!personalityRepo.THEMED_COMMANDS.includes(name)) return '-';
-    if (themes[name] === undefined) return 'Chat\'s theme';
-    return themes[name] === null ? 'None' : personalityRepo.getPackById(themes[name]).name;
+    const packId = themes.get(name);
+    if (packId === undefined) return 'Chat\'s theme';
+    return packId === null ? 'None' : personalityRepo.getPackById(packId).name;
   };
   const commandInfos = settings.map(s => ({
     ...s,
@@ -73,7 +74,7 @@ router.get('/:id/predefined/:name', (req, res) => {
     commandInfo,
     chatMemberships,
     packs: personalityRepo.THEMED_COMMANDS.includes(commandName) ? personalityRepo.getAllPacks() : null,
-    commandTheme: personalityRepo.getCommandThemes(channelId)[commandName]
+    commandTheme: personalityRepo.getCommandThemes(channelId).get(commandName)
   });
 });
 

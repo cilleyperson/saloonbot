@@ -81,7 +81,7 @@ router.get('/:id/saloon', (req, res) => {
       return { name, game, players: game ? gameRepo.countPlayers(game.room_id) : 0 };
     }),
     packs: personalityRepo.getAllPacks(),
-    commandTheme: personalityRepo.getCommandThemes(channel.id).saloon
+    commandTheme: personalityRepo.getCommandThemes(channel.id).get('saloon')
   });
 });
 

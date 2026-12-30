@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS muted_chats (
 INSERT INTO personality_templates (pack_id, event_type, template_text)
 SELECT p.id, 'saloon_response', t.column1
 FROM personality_packs p
-JOIN (VALUES
+CROSS JOIN (VALUES
   ('Well howdy, partner! {response}'),
   ('The barkeep leans over and says... {response}'),
   ('Word around the saloon is... {response}'),

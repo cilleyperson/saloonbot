@@ -2,8 +2,6 @@
  * Themes per command: which pack a built-in command uses, muting a chat with
  * !personality off, and the Saloon RPG message type.
  */
-const fs = require('fs');
-const path = require('path');
 const { initialize, close, getDb } = require('../../src/database/index');
 const { initializeSchema } = require('../../src/database/schema');
 const channelRepo = require('../../src/database/repositories/channel-repo');
@@ -17,7 +15,6 @@ const PersonalityChatClient = require('../../src/bot/personality-chat-client');
 const Game = require('../../src/game');
 
 const COWBOY = 1;
-const migration = fs.readFileSync(path.join(__dirname, '../../migrations/014_command_themes.sql'), 'utf8');
 
 let raw;
 let home;
@@ -150,7 +147,7 @@ describe('choosing the theme', () => {
     personalityRepo.setCommandTheme(home.id, 'rps', null);
     expect(personalityRepo.getAllPacks().find((p) => p.id === id).active_command_count).toBe(1);
     personalityRepo.deletePack(id);
-    expect(personalityRepo.getCommandThemes(home.id)).toEqual({ rps: null });
+    expect(personalityRepo.getCommandThemes(home.id)).toEqual(new Map([['rps', null]]));
     getDb().prepare('DELETE FROM channels WHERE id = ?').run(home.id);
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM command_themes').get().n).toBe(0);
   });
@@ -196,8 +193,9 @@ describe('!personality', () => {
 });
 
 describe('Saloon RPG templates', () => {
+  let packs = 0;
   const reply = (templates) => {
-    personalityRepo.setCommandTheme(home.id, 'saloon', pack(`P${Math.random()}`, templates));
+    personalityRepo.setCommandTheme(home.id, 'saloon', pack(`Pack ${++packs}`, templates));
     return new PersonalityChatClient(raw).applyPersonality('home', 'plain', 'saloon_response', { response: 'plain' }, {
       name: 'saloon', owners: () => owners
     });
@@ -231,8 +229,9 @@ it('migration 014 can run again without duplicates or lost choices', () => {
   personalityRepo.setMuted('home', true);
   const count = () => personalityRepo.getTemplatesByPack(COWBOY).saloon_response.length;
   expect(count()).toBe(6);
-  getDb().exec(migration);
+  getDb().prepare('DELETE FROM schema_version WHERE version = 14').run();
+  initializeSchema();
   expect(count()).toBe(6);
-  expect(personalityRepo.getCommandThemes(home.id)).toEqual({ ball: COWBOY });
+  expect(personalityRepo.getCommandThemes(home.id)).toEqual(new Map([['ball', COWBOY]]));
   expect(personalityRepo.isMuted('home')).toBe(true);
 });
